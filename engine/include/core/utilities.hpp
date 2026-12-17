@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <cstdlib>
 
 enum TextureSlots : uint32_t {
     // This is not global. This will be used per-model
@@ -10,10 +11,15 @@ enum TextureSlots : uint32_t {
     // This is global data
     REV_SHADOWMAP_DIRECTIONAL = 3,
     REV_SHADOWMAP_SPOTLIGHT = 4,
-    REV_ENVIRONMENT_SKYBOX = 5
+    REV_ENVIRONMENT_SKYBOX = 5,
 };
 
 enum CursorInputMode : uint8_t{
     REV_CURSOR_DISABLED,
-    REV_CURSOR_NORMAL
+    REV_CURSOR_NORMAL,
 };
+
+// This function generates a random float in the range [-1.0F, 1.0F]
+static float RandomFloat(){
+    return ((static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX)) * 2.0F) - 1.0F;
+}

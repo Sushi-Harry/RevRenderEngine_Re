@@ -8,8 +8,6 @@
 
 #include <unordered_map>
 
-
-
 class Material;
 
 class ResourceManager{

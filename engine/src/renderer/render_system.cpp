@@ -8,6 +8,7 @@
 void RenderSystem::Init(){
     _camera_ubo = UniformBuffer::Create(sizeof(CameraBufferData), 0);
     _lights_ubo = UniformBuffer::Create(sizeof(LightBufferData), 1);
+    _particle_renderer = ParticleRenderer::Create(1000);
 }
 
 void RenderSystem::BeginFrame(const Camera3D& cam){
@@ -217,6 +218,16 @@ void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene
         dShader->setInt("u_Skybox", TextureSlots::REV_ENVIRONMENT_SKYBOX);
         GeneralRenderCalls::draw_full_screen_quad();
 
+}
+
+void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems){
+    auto shader = res_mgr.get_shader("default_shader");
+
+    _particle_renderer->BeginParticleRendering(camera);
+    for(auto& sys : systems){
+        _particle_renderer->DrawParticles(sys->GetStagingBuffer(), sys->IsAdditive());
+    }
+    _particle_renderer->EndParticleRendering();
 }
 
 glm::mat4 RenderSystem::CalculateLightSpaceMatrix(const DirectionalLightComponent& dirLight, const Camera3D& cam){

@@ -72,6 +72,9 @@ void ResourceManager::Init(){
     // Loading the shader for deferred lighting
     load_shader("default_shader_deferred", "revrender/assets/core/default_lit_shader_deferred.vert", "revrender/assets/core/default_lit_shader_deferred.frag");
 
+    // Loading the default shader for Particle System
+    load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
+
     // Loading the default cubemap
     load_cubemap("skybox", std::make_shared<Cubemap>(default_faces));
 }

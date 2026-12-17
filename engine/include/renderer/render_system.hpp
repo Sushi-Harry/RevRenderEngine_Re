@@ -1,9 +1,11 @@
 #pragma once
 
 #include "renderer/camera.hpp"
+#include "renderer/particle_system.hpp"
 #include "renderer/render_calls.hpp"
 #include "core/resource_manager.hpp"
 #include "renderer/renderables.hpp"
+#include "renderer/renderer.hpp"
 #include "renderer/skybox.hpp"
 #include "renderer/uniform_buffer.hpp"
 
@@ -16,6 +18,7 @@ public:
 
     void geometryPass(ResourceManager& res_mgr);
     void lightingPass(ResourceManager& res_mgr, const SceneData& scene_data);
+    void particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems);
 
     void Submit(const RenderCall& _render_packet, ResourceManager& res_mgr);
     void ShadowMappingRenderPass(ResourceManager& res_mgr, const glm::mat4& light_space_matrix);
@@ -27,4 +30,5 @@ private:
     std::vector<RenderCall> _render_queue;
     std::shared_ptr<UniformBuffer> _camera_ubo;
     std::shared_ptr<UniformBuffer> _lights_ubo;
+    std::unique_ptr<ParticleRenderer> _particle_renderer;
 };

@@ -17,3 +17,13 @@ public:
 private:
 
 };
+
+class ParticleRenderer{
+public:
+    virtual void Init(int maxParticles) = 0;
+    virtual void BeginParticleRendering(const Camera3D& cam) = 0;
+    virtual void EndParticleRendering() = 0;
+    virtual void DrawParticles(const std::vector<ParticleInstanceData>& instances, bool additive = false) = 0;
+
+    static std::unique_ptr<ParticleRenderer> Create(int maxParticles);
+};

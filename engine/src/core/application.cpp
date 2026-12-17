@@ -6,7 +6,7 @@
 #include <iostream>
 
 // Setting the _instance to null pointer first
-Application* Application::_instance =nullptr;
+Application* Application::_instance = nullptr;
 
 Application::Application(Window* window, const std::string& name) : _window(window), _gui(new gui_layer()){
     // set _instance pointer to this pointer. Why? Well causes THIS is the current instance (~_~)
