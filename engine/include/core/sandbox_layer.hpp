@@ -48,6 +48,9 @@ private:
     std::shared_ptr<ShadowMap> _directional_shadow_map;
     std::shared_ptr<ShadowMap> _spot_shadow_map;
 
+    // Particle System
+    std::vector<ParticleSystem*> _particle_systems;
+
     uint32_t _model_id;
     uint32_t active_shader_id;
     uint32_t _final_scene_texture_id;

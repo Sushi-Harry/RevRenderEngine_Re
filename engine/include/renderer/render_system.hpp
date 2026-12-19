@@ -26,6 +26,7 @@ public:
     glm::mat4 CalculateLightSpaceMatrix(const SpotLightComponent& sptLight, const Camera3D& cam);
     void ClearRenderQueue();
     void EndFrame(ResourceManager& res_mgr, const SceneData& scene_data);
+
 private:
     std::vector<RenderCall> _render_queue;
     std::shared_ptr<UniformBuffer> _camera_ubo;

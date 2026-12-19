@@ -20,6 +20,18 @@ void SandboxLayer::onAttach(){
     _scene_data._camera = Camera3D(glm::vec3(0.0F, 2.0F, 4.0F));
     _scene_data._camera.setProjection(glm::perspective(glm::radians(60.0F), (float)Application::getInstance().getWindow().getWidth() / (float)Application::getInstance().getWindow().getHeight(), 0.1F, 1000.0F));
 
+    // Particle System
+    EmitterProperties emitterProps = {
+        ._spawnRate=3.0F,
+        ._startColor=glm::vec4(1.0F),
+        ._endColor=glm::vec4(0.0F),
+        ._lifetime=100.0F,
+        ._gravity=9.81F
+    };
+    ParticleSystem* _ps = new ParticleSystem(emitterProps, glm::vec3(0.0F));
+    _particle_systems.push_back(_ps);
+    // std::shared_ptr<Shader> _particleShaderDefault = _resource_manager.get_shader("default_particle");
+
     // ENSURE THE SHADER IS LOADED!
     _resource_manager.get_shader("default_shader");
 
@@ -167,8 +179,13 @@ void SandboxLayer::onUpdate(float deltaTime){
 
     // Yet to determine if this is important
     // if(!_scene_data._spot_lights.empty()){
-    //     _scene.update_active_slights(_scene_data._spot_lights);
+    //     _scene.update_active_slights(_scene_data._spot_lights); // sum slight sum slight
     // }
+
+    // Particle System Updation
+    for(auto& p : _particle_systems){
+        p->Update(deltaTime, _scene_data._camera.getViewPos(), p->GetPosition());
+    }
 
     if(_viewport_focused){
         if (Input::isKeyPressed(Key::REV_KEY_W))
@@ -249,11 +266,11 @@ void SandboxLayer::onUpdate(float deltaTime){
         _render_system.lightingPass(_resource_manager, _scene_data);
         glEnable(GL_DEPTH_TEST);
 
-    // .====.
-    // ||  ||
-    // ||===`
-    // ||
-    // || ASS  3 (Kinda...)
+        // .====.
+        // ||  ||
+        // ||===`
+        // ||
+        // || ASS  3 (Kinda...)
         glBindFramebuffer(GL_READ_FRAMEBUFFER, _geometry_fbo->get_id());
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, _imgui_fbo->get_id());
 
@@ -265,6 +282,13 @@ void SandboxLayer::onUpdate(float deltaTime){
 
         _sbox->draw(_resource_manager, _scene_data._camera);
 
+        // .====.
+        // ||  ||
+        // ||===`
+        // ||
+        // || ASS  4 (This one's for all my particles out there man...)
+        _render_system.particlePass(_resource_manager, _scene_data._camera, this->_particle_systems);
+
         _render_system.ClearRenderQueue();
     _imgui_fbo->unbind();
 
@@ -272,7 +296,6 @@ void SandboxLayer::onUpdate(float deltaTime){
     ctx._resolution = glm::vec2(_viewport_size.x, _viewport_size.y);
     ctx._time = GeneralRenderCalls::get_time();
     _final_scene_texture_id = _postprocessing_system.Execute(_imgui_fbo->get_color_attachment_id(), _resource_manager, ctx);
-
 }
 
 void SandboxLayer::onRenderGUI() {
