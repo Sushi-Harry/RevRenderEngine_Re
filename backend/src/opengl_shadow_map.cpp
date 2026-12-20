@@ -29,6 +29,11 @@ void opengl_shadow_map::AllocateResources() {
             glTextureStorage2D(_texture_id, 1, GL_DEPTH_COMPONENT24, _specs._width, _specs._height);
             break;
         }
+        case ShadowMapType::REV_SHADOW_MAP_POINT:{
+            glCreateTextures(GL_TEXTURE_CUBE_MAP_ARRAY, 1, &_texture_id);
+            glTextureStorage3D(_texture_id, 1, GL_DEPTH_COMPONENT24, _specs._width, _specs._height, _specs._slices * 6);
+            break;
+        }
         default:{
             std::cout << "ERROR::SHADOW_MAP::UNKNOWN_OR_INVALID_TYPE\n";
             return;
@@ -37,15 +42,21 @@ void opengl_shadow_map::AllocateResources() {
 
     glTextureParameteri(_texture_id, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTextureParameteri(_texture_id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTextureParameteri(_texture_id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-    glTextureParameteri(_texture_id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+    if(_specs._type == ShadowMapType::REV_SHADOW_MAP_POINT){
+        glTextureParameteri(_texture_id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(_texture_id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(_texture_id, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+    }else{
+        glTextureParameteri(_texture_id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+        glTextureParameteri(_texture_id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
 
-    float borderColor[] = {1.0F, 1.0F, 1.0F, 1.0F};
-    glTextureParameterfv(_texture_id, GL_TEXTURE_BORDER_COLOR, borderColor);
+        float borderColor[] = {1.0F, 1.0F, 1.0F, 1.0F};
+        glTextureParameterfv(_texture_id, GL_TEXTURE_BORDER_COLOR, borderColor);
+    }
 
     glCreateFramebuffers(1, &_framebuffer_id);
 
-    if(_specs._type == ShadowMapType::REV_SHADOW_MAP_DIRECTIONAL){
+    if(_specs._type == ShadowMapType::REV_SHADOW_MAP_DIRECTIONAL || _specs._type == ShadowMapType::REV_SHADOW_MAP_POINT){
         glNamedFramebufferTexture(_framebuffer_id, GL_DEPTH_ATTACHMENT, _texture_id, 0);
     }
 

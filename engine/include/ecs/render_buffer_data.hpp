@@ -41,11 +41,12 @@ struct PointLightBufferData{
     float _quadratic;
     float _specular;
 
-    // 4 Bytes
+    // 8 Bytes
     float _diffuse;
+    float _far_plane;
 
-    // 12 bytes of padding
-    float Padding[3];
+    // 8 bytes of padding
+    float Padding[2];
 };
 
 // 144 Bytes (after 8 bytes of padding)

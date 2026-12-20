@@ -18,10 +18,12 @@ public:
 
     // Creates a kind of default entity that has just the transform component and the tag component.
     Entity create_entity(const std::string& name = "Empty Entity");
-    // Creates a point light type of entity
-    Entity create_spot_light(const std::string& name = "Point Light Object", glm::vec3 color = {1.0, 1.0, 1.0});
+    // Creates a spot light type of entity
+    Entity create_spot_light(const std::string& name = "Spot Light Object", glm::vec3 color = {1.0, 1.0, 1.0});
     // Creates a DIrectional Light type of entity
     Entity create_directional_light(const std::string& name = "Directional Light Object", glm::vec3 color = {1.0, 1.0, 1.0});
+    // Creates a point light entity
+    Entity create_point_light(const std::string& name = "Point Light Object", glm::vec3 color = { 1.0F, 1.0F, 1.0F});
     // Creates a Particle System Entity
     Entity create_particle_system(const ParticleSystemDesc& desc);
     //  ============================================
@@ -38,6 +40,7 @@ public:
 
     std::vector<SpotLightComponent> get_active_spot_lights() const;
     DirectionalLightComponent get_directional_light() const;
+    std::vector<PointLightComponent> get_active_point_lights() const;
     std::vector<ParticleSystem*> get_active_particle_systems();
 
 private:

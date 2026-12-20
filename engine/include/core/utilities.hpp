@@ -11,7 +11,8 @@ enum TextureSlots : uint32_t {
     // This is global data
     REV_SHADOWMAP_DIRECTIONAL = 3,
     REV_SHADOWMAP_SPOTLIGHT = 4,
-    REV_ENVIRONMENT_SKYBOX = 5,
+    REV_SHADOWMAP_POINTLIGHT = 5,
+    REV_ENVIRONMENT_SKYBOX = 6,
 };
 
 enum CursorInputMode : uint8_t{

@@ -22,8 +22,10 @@ public:
 
     void Submit(const RenderCall& _render_packet, ResourceManager& res_mgr);
     void ShadowMappingRenderPass(ResourceManager& res_mgr, const glm::mat4& light_space_matrix);
+    void PointLightShadowMappingRenderPass(ResourceManager& res_mgr, const glm::mat4& light_space_matrix, const glm::vec3& light_pos, float far_plane);
     glm::mat4 CalculateLightSpaceMatrix(const DirectionalLightComponent& dirLight, const Camera3D& cam);
     glm::mat4 CalculateLightSpaceMatrix(const SpotLightComponent& sptLight, const Camera3D& cam);
+    std::array<glm::mat4, 6> CalculatePointLightSpaceMatrices(const PointLightComponent& light, float far_plane);
     void ClearRenderQueue();
     void EndFrame(ResourceManager& res_mgr, const SceneData& scene_data);
 

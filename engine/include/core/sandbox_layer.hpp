@@ -47,6 +47,7 @@ private:
 
     std::shared_ptr<ShadowMap> _directional_shadow_map;
     std::shared_ptr<ShadowMap> _spot_shadow_map;
+    std::shared_ptr<ShadowMap> _point_shadow_map;
 
     uint32_t _model_id;
     uint32_t active_shader_id;

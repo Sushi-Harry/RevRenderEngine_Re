@@ -54,7 +54,7 @@ void ResourceManager::Init(){
 
     // Shadow Map Shader
     load_shader("shadow_map_shader", "revrender/assets/core/default_shadow_map.vert", "revrender/assets/core/default_shadow_map.frag");
-
+    load_shader("point_shadow_map_shader", "revrender/assets/core/point_shadow_map.vert", "revrender/assets/core/point_shadow_map.frag");
     // Post Processing shaders preloading
     // Chromatic aberration shader
     load_shader("chromatic_aberration", "revrender/assets/core/postprocessing_shader/chromatic_aberration.vert", "revrender/assets/core/postprocessing_shader/chromatic_aberration.frag");

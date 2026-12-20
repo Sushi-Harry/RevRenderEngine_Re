@@ -137,6 +137,25 @@ void RenderSystem::ShadowMappingRenderPass(ResourceManager& res_mgr, const glm::
     DrawCommands::UnbindVAO();
 }
 
+void RenderSystem::PointLightShadowMappingRenderPass(ResourceManager& res_mgr, const glm::mat4& light_space_matrix, const glm::vec3& light_pos, float far_plane){
+    auto shader = res_mgr.get_shader("point_shadow_map_shader");
+    shader->bindShader();
+    shader->setMat4("u_LightSpaceMatrix", light_space_matrix);
+    shader->setVec3("u_LightPos", light_pos);
+    shader->setFloat("u_FarPlane", far_plane);
+
+    std::shared_ptr<VertexArray> current_vao = nullptr;
+    for(const auto& call : _render_queue){
+        if(call._vao != current_vao){
+            call._vao->bind();
+            current_vao = call._vao;
+        }
+        shader->setMat4("u_ModelMatrix", call._model_matrix);
+        DrawCommands::DrawIndexed(call._idx_count);
+    }
+    DrawCommands::UnbindVAO();
+}
+
 void RenderSystem::geometryPass(ResourceManager& res_mgr){
     std::sort(_render_queue.begin(), _render_queue.end(), [](const RenderCall& a, const RenderCall& b){
         // Next we're gonna sort by materials if the shaders are same
@@ -179,16 +198,16 @@ void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene
     // Now moving to the spot lights
     for(int i = 0; i < 4; i++){
         if(i < scene_data._spot_lights.size()) {
-            lightData._spot_lights[i]._position     = scene_data._spot_lights[i]._position;
-            lightData._spot_lights[i]._enabled      = scene_data._spot_lights[i]._enabled ? 1 : 0;
-            lightData._spot_lights[i]._direction    = scene_data._spot_lights[i]._direction;
-            lightData._spot_lights[i]._color        = scene_data._spot_lights[i]._color;
-            lightData._spot_lights[i]._constant     = scene_data._spot_lights[i]._constant;
-            lightData._spot_lights[i]._linear       = scene_data._spot_lights[i]._linear;
-            lightData._spot_lights[i]._quadratic    = scene_data._spot_lights[i]._quadratic;
-            lightData._spot_lights[i]._ambient      = scene_data._spot_lights[i]._ambient;
-            lightData._spot_lights[i]._diffuse      = scene_data._spot_lights[i]._diffuse;
-            lightData._spot_lights[i]._specular     = scene_data._spot_lights[i]._specular;
+            lightData._spot_lights[i]._position = scene_data._spot_lights[i]._position;
+            lightData._spot_lights[i]._enabled = scene_data._spot_lights[i]._enabled ? 1 : 0;
+            lightData._spot_lights[i]._direction= scene_data._spot_lights[i]._direction;
+            lightData._spot_lights[i]._color = scene_data._spot_lights[i]._color;
+            lightData._spot_lights[i]._constant = scene_data._spot_lights[i]._constant;
+            lightData._spot_lights[i]._linear = scene_data._spot_lights[i]._linear;
+            lightData._spot_lights[i]._quadratic= scene_data._spot_lights[i]._quadratic;
+            lightData._spot_lights[i]._ambient = scene_data._spot_lights[i]._ambient;
+            lightData._spot_lights[i]._diffuse = scene_data._spot_lights[i]._diffuse;
+            lightData._spot_lights[i]._specular = scene_data._spot_lights[i]._specular;
 
             // Pre-calculate cosines on the CPU so your fragment shader stays blazing fast!
             lightData._spot_lights[i]._inner_cutoff = glm::cos(glm::radians(scene_data._spot_lights[i]._inner_cutoff));
@@ -200,6 +219,24 @@ void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene
             lightData._spot_lights[i]._enabled = 0U;
         }
     }
+    for(int i = 0; i < 4; i++){
+        if(i < scene_data._point_lights.size()){
+            const auto& pl = scene_data._point_lights[i];
+            lightData._point_lights[i]._position  = pl._position;
+            lightData._point_lights[i]._enabled   = pl._enabled ? 1 : 0;
+            lightData._point_lights[i]._color     = pl._color;
+            lightData._point_lights[i]._constant  = pl._constant;
+            lightData._point_lights[i]._linear    = pl._linear;
+            lightData._point_lights[i]._quadratic = pl._quadratic;
+            lightData._point_lights[i]._ambient   = pl._ambient;
+            lightData._point_lights[i]._diffuse   = pl._diffuse;
+            lightData._point_lights[i]._specular  = pl._specular;
+            lightData._point_lights[i]._far_plane = pl._far_plane;
+        }else{
+            lightData._point_lights[i]._enabled = 0U;
+        }
+    }
+
     _lights_ubo->setData(&lightData, sizeof(LightBufferData));
 
     // Binding the deferred lighting shader here
@@ -214,21 +251,15 @@ void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene
             GeneralRenderCalls::bindTexture(scene_data._spot_shadow_map_id, TextureSlots::REV_SHADOWMAP_SPOTLIGHT);
             dShader->setInt("u_ShadowMaps_SpotLight", TextureSlots::REV_SHADOWMAP_SPOTLIGHT);
         }
+        if(scene_data._point_shadow_map_id){
+            GeneralRenderCalls::bindTexture(scene_data._point_shadow_map_id, TextureSlots::REV_SHADOWMAP_POINTLIGHT);
+            dShader->setInt("u_ShadowMaps_PointLight", TextureSlots::REV_SHADOWMAP_POINTLIGHT);
+        }
 
         dShader->setInt("u_Skybox", TextureSlots::REV_ENVIRONMENT_SKYBOX);
         GeneralRenderCalls::draw_full_screen_quad();
 
 }
-
-// void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems){
-//     auto shader = res_mgr.get_shader("default_shader");
-//     _particle_renderer->SetParticleShader(shader);
-//     _particle_renderer->BeginParticleRendering(camera);
-//     for(auto& sys : systems){
-//         _particle_renderer->DrawParticles(sys->GetStagingBuffer(), sys->IsAdditive());
-//     }
-//     _particle_renderer->EndParticleRendering();
-// }
 
 // Modified particle Pass
 void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems){
@@ -278,6 +309,22 @@ glm::mat4 RenderSystem::CalculateLightSpaceMatrix(const SpotLightComponent& sptL
     glm::mat4 lightSpaceMat = lightProj * lightView;
 
     return lightSpaceMat;
+}
+
+std::array<glm::mat4, 6> RenderSystem::CalculatePointLightSpaceMatrices(const PointLightComponent& light, float far_plane){
+    const float near_plane =0.1F;
+    glm::mat4 shadow_proj = glm::perspective(glm::radians(90.0F), 1.0f, near_plane, far_plane);
+
+    const glm::vec3& pos = light._position;
+
+    return {
+        shadow_proj * glm::lookAt(pos, pos + glm::vec3( 1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)), // +X
+        shadow_proj * glm::lookAt(pos, pos + glm::vec3(-1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)), // -X
+        shadow_proj * glm::lookAt(pos, pos + glm::vec3( 0.0f,  1.0f,  0.0f), glm::vec3(0.0f,  0.0f,  1.0f)), // +Y
+        shadow_proj * glm::lookAt(pos, pos + glm::vec3( 0.0f, -1.0f,  0.0f), glm::vec3(0.0f,  0.0f, -1.0f)), // -Y
+        shadow_proj * glm::lookAt(pos, pos + glm::vec3( 0.0f,  0.0f,  1.0f), glm::vec3(0.0f, -1.0f,  0.0f)), // +Z
+        shadow_proj * glm::lookAt(pos, pos + glm::vec3( 0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))  // -Z
+    };
 }
 
 void RenderSystem::ClearRenderQueue(){

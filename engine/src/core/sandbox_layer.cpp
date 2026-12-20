@@ -82,6 +82,8 @@ void SandboxLayer::onAttach(){
     // Initializing the shadowmap for spot light
     ShadowMapSpecs spotspecs = {._type=ShadowMapType::REV_SHADOW_MAP_SPOT, ._width=1024, ._height=1024, ._slices=4};
     _spot_shadow_map = ShadowMap::Create(spotspecs);
+    ShadowMapSpecs pointSpecs = {._type=ShadowMapType::REV_SHADOW_MAP_POINT, ._width=1024, ._height=1024, ._slices=4};
+    _point_shadow_map = ShadowMap::Create(pointSpecs);
 
     // Initializing framebuffer for displaying everything in an imgui window
     FramebufferSpecs specs{};
@@ -200,6 +202,7 @@ void SandboxLayer::onUpdate(float deltaTime){
     _scene.onUpdate(deltaTime, _scene_data._camera, _render_system, _resource_manager);
     _scene_data._directional_light = _scene.get_directional_light();
     _scene_data._spot_lights = _scene.get_active_spot_lights();
+    _scene_data._point_lights = _scene.get_active_point_lights();
 
     // This is for directional light shadows
     if(_scene_data._directional_light._enabled){
@@ -210,6 +213,30 @@ void SandboxLayer::onUpdate(float deltaTime){
             _scene_data._directional_light._light_space_matrix = lightSpaceMat;
             _render_system.ShadowMappingRenderPass(_resource_manager, lightSpaceMat);
         _directional_shadow_map->UnbindFramebuffer();
+    }
+    // This loop is for the point light shadows
+    if(!_scene_data._point_lights.empty()){
+        _point_shadow_map->BindFramebuffer();
+            for(int i = 0; i < _scene_data._point_lights.size(); i++){
+                auto& pl = _scene_data._point_lights[i];
+                if(!pl._enabled) continue;
+
+                auto matrices = _render_system.CalculatePointLightSpaceMatrices(pl, pl._far_plane);
+
+                for(int face = 0; face < 6; face++){
+                    _point_shadow_map->BindLayerTarget(i * 6 + face);
+                    GeneralRenderCalls::clear_depth_buffer_bit_only();
+
+                    // Sends matrices[face] to the GPU and draws _render_queue
+                    _render_system.PointLightShadowMappingRenderPass(
+                        _resource_manager,
+                        matrices[face],
+                        pl._position,
+                        pl._far_plane
+                    );
+                }
+            }
+        _point_shadow_map->UnbindFramebuffer();
     }
     // This loop is for spot light shadows
     if(!_scene_data._spot_lights.empty()){
@@ -255,6 +282,7 @@ void SandboxLayer::onUpdate(float deltaTime){
 
         _scene_data._directional_shadow_map_id = _directional_shadow_map->GetTextureID();
         _scene_data._spot_shadow_map_id = _spot_shadow_map->GetTextureID();
+        _scene_data._point_shadow_map_id = _point_shadow_map->GetTextureID();
 
         glDisable(GL_DEPTH_TEST);
         _render_system.lightingPass(_resource_manager, _scene_data);
@@ -416,6 +444,32 @@ void SandboxLayer::drawInspector(){
                 }
             }
 
+            if (selected_entity.hasComponent<PointLightComponent>()) {
+                if (ImGui::CollapsingHeader("Point Light Configuration", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    auto& light = selected_entity.getComponent<PointLightComponent>();
+
+                    ImGui::Checkbox("Enabled##SpotLight", &light._enabled);
+
+                    ImGui::ColorEdit3("Color", glm::value_ptr(light._color));
+
+                    ImGui::Spacing();
+                    ImGui::Text("Light Strengths");
+                    ImGui::SliderFloat("Ambient", &light._ambient, 0.0f, 1.0f);
+                    ImGui::SliderFloat("Diffuse", &light._diffuse, 0.0f, 1.0f);
+                    ImGui::SliderFloat("Specular", &light._specular, 0.0f, 1.0f);
+
+                    ImGui::Spacing();
+                    ImGui::Text("Attenuation (Distance Falloff)");
+                    ImGui::SliderFloat("Constant", &light._constant, 0.0f, 1.0f);
+                    ImGui::SliderFloat("Linear", &light._linear, 0.0f, 1.0f);
+                    ImGui::SliderFloat("Quadratic", &light._quadratic, 0.0f, 2.0f);
+
+                    ImGui::Spacing();
+                    ImGui::Text("Other");
+                    ImGui::SliderFloat("Far Plane Value", &light._far_plane, 0.0f, 100.0F);
+                }
+            }
+
             if (selected_entity.hasComponent<DirectionalLightComponent>()) {
                 if (ImGui::CollapsingHeader("Directional Light Configuration", ImGuiTreeNodeFlags_DefaultOpen)) {
                     auto& dir_light = selected_entity.getComponent<DirectionalLightComponent>();
@@ -471,6 +525,10 @@ void SandboxLayer::drawSceneHierarchyPanel(){
             }
             if(ImGui::MenuItem("Create Spot Light")){
                 Entity new_ent = _scene.create_spot_light();
+                _selected_entity_id = new_ent.getEntityID();
+            }
+            if(ImGui::MenuItem("Create Point Light")){
+                Entity new_ent = _scene.create_point_light();
                 _selected_entity_id = new_ent.getEntityID();
             }
             if(ImGui::MenuItem("Create 3D Object")){
@@ -626,5 +684,14 @@ void SandboxLayer::updateLightTransforms(){
         glm::vec3 default_forward = glm::vec3(0.0f, 0.0f, -1.0f);
 
         dir_light._direction = glm::normalize(glm::vec3(model_matrix * glm::vec4(default_forward, 0.0f)));
+    }
+    // Syncing the Point Lights
+    auto pnt_view = _scene.get_registry().view<TransformComponent, PointLightComponent>();
+    for(auto entity : pnt_view){
+        auto& transform = pnt_view.get<TransformComponent>(entity);
+        auto& pnt_light = pnt_view.get<PointLightComponent>(entity);
+
+        pnt_light._position = transform.GetPosition();
+        glm::mat4 model_matrix = transform.getTransform();
     }
 }

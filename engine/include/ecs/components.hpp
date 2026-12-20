@@ -99,6 +99,24 @@ struct MeshComponent{
     uint32_t _shader_id = 0;
 };
 
+struct PointLightComponent{
+    bool _enabled = true;
+
+    glm::vec3 _position = { 0.0F, 0.0F, 0.0F};
+    glm::vec3 _color = { 1.0F, 1.0F, 1.0F };
+
+    // Attenuation variables
+    float _constant = 1.0F;
+    float _linear = 0.0F;
+    float _quadratic = 0.0F;
+
+    float _diffuse = 1.0F;
+    float _ambient = 0.02F;
+    float _specular = 1.0F;
+
+    float _far_plane = 25.0F;
+};
+
 struct SpotLightComponent{
     bool _enabled = true;
 

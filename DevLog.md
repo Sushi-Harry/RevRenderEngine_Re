@@ -183,3 +183,8 @@ There's basically a particle renderer sub-system (If you can call it that) calle
 5. ```ParticleSystem```: This is basically the main particle system class. It has the update, emit and render functions (Doesn't have render function cause ```ParticleRenderer``` handles rendering. It used to have the render function though...)
 
 Man I love this entire field so god damn much. I have no words for it.
+
+### 21 December 2026 [1:08 A.M.]
+Had nothing better to do so I just added point lights along with the shadow maps for the point lights cause I had left point lights out entirely when I was adding lights cause I was lazy as hell. But they work now. 
+Need to work on performance improvement with the point lights though.
+For now, No pointlights being used gives me about 128 fps on my iGPU (It's whatever the igpu is available on the i5-12450H) and it drops to 53 fps when the point light is turned on.

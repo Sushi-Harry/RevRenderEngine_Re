@@ -27,25 +27,24 @@ struct DirectionalLight{
 };
 
 // 64 Bytes (after 4 bytes of padding)
-struct PointLight{
-    // 16 Bytes
-    vec3 _position;
-    bool _enabled;
+// This gave me a LOT of problem.
+struct PointLight {
+    vec3  _position;   // offset 0
+    uint  _enabled;    // offset 12
 
-    // 16 Bytes
-    vec3 _color;
-    float _ambient;
+    vec3  _color;      // offset 16
+    float _ambient;    // offset 28
 
-    // 16 Bytes
-    float _constant;
-    float _linear;
-    float _quadratic;
-    float _specular;
+    float _constant;   // offset 32
+    float _linear;     // offset 36
+    float _quadratic;  // offset 40
+    float _specular;   // offset 44
 
-    // 4 Bytes
-    float _diffuse;
+    float _diffuse;    // offset 48
+    float _far_plane;  // offset 52
 
-    // 12 bytes of padding
+    float _pad0;       // offset 56
+    float _pad1;       // offset 60
 };
 
 // 144 Bytes (after 8 bytes of padding)
@@ -97,13 +96,24 @@ layout(std140, binding=1) uniform LightData {
 uniform samplerCube u_Skybox;
 
 uniform sampler2DArray u_ShadowMaps_SpotLight;
+uniform samplerCubeArray u_ShadowMaps_PointLight;
 uniform sampler2D u_ShadowMap;
+
+const vec3 sampleOffsetDirections[20] = vec3[](
+    vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1),
+    vec3( 1,  1, -1), vec3( 1, -1, -1), vec3(-1, -1, -1), vec3(-1,  1, -1),
+    vec3( 1,  1,  0), vec3( 1, -1,  0), vec3(-1, -1,  0), vec3(-1,  1,  0),
+    vec3( 1,  0,  1), vec3(-1,  0,  1), vec3( 1,  0, -1), vec3(-1,  0, -1),
+    vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
+);
 
 float calc_shadows_directional(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal);
 float calc_shadows_spot(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal, int layerIndex);
+float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightIndex, vec3 viewPos);
+
 vec3 calc_spot_light(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 texDiffuse, vec3 texSpecular, float shininess, int layerIndex);
 vec3 calc_directional_light(DirectionalLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 texDiffuse, vec3 texSpecular, float shininess);
-vec3 calc_point_light(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 texDiffuse, vec3 texSpecular, float shininess);
+vec3 calc_point_light(PointLight light, int lightIndex, vec3 normal, vec3 fragPos, vec3 viewPos, vec3 albedo, float specStrength);
 
 vec3 calc_environment_reflection(samplerCube env_cmap, vec3 normal, vec3 fragpos, vec3 camerapos){
     vec3 I = normalize(fragpos - camerapos);
@@ -140,8 +150,8 @@ void main() {
     }
 
     for(int i = 0; i < MAX_POINT_LIGHTS; i++) {
-        if(u_PointLights[i]._enabled) {
-            result += calc_point_light(u_PointLights[i], norm, fragPos, viewDir, diffColor, specColor, shininess);
+        if(u_PointLights[i]._enabled != 0u) {
+            result += calc_point_light(u_PointLights[i], i, norm, fragPos, u_ViewPosition, diffColor, albedoSample.a);
         }
     }
 
@@ -154,23 +164,31 @@ void main() {
 }
 
 
-vec3 calc_point_light(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 texDiffuse, vec3 texSpecular, float shininess) {
-    if(!light._enabled) return vec3(0.0);
+vec3 calc_point_light(PointLight light, int lightIndex, vec3 normal, vec3 fragPos, vec3 viewPos, vec3 albedo, float specStrength) {
+    if (light._enabled == 0u) {
+        return vec3(0.0);
+    }
 
     vec3 lightDir = normalize(light._position - fragPos);
-    float dist = length(light._position - fragPos);
-    float attenuation = 1.0 / (light._constant + (light._linear * dist) + (light._quadratic * dist * dist));
-    vec3 reflectDir = reflect(-lightDir, normal);
+    vec3 viewDir  = normalize(viewPos - fragPos);
 
-    vec3 ambient = light._color * light._ambient * texDiffuse;
-
+    // Diffuse
     float diff = max(dot(normal, lightDir), 0.0);
-    vec3 diffuse = light._color * light._diffuse * diff * texDiffuse;
 
-    float spec = pow(max(dot(viewDir, reflectDir), 0.0), shininess);
-    vec3 specular = light._color * spec * light._specular * texSpecular;
+    // Specular
+    vec3 halfwayDir = normalize(lightDir + viewDir);
+    float spec = pow(max(dot(normal, halfwayDir), 0.0), 32.0);
 
-    return (ambient + diffuse + specular) * attenuation;
+    // Attenuation
+    float dist = length(light._position - fragPos);
+    float attenuation = 1.0 / (light._constant + light._linear * dist + light._quadratic * (dist * dist));
+
+    vec3 ambient  = light._color * light._ambient  * albedo * attenuation;
+    vec3 diffuse  = light._color * light._diffuse  * diff   * albedo * attenuation;
+    vec3 specular = light._color * light._specular * spec   * specStrength * attenuation;
+
+    float shadow = calc_shadows_point(fragPos, light._position, light._far_plane, lightIndex, viewPos);
+    return ambient + (1.0 - shadow) * (diffuse + specular);
 }
 
 vec3 calc_spot_light(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 texDiffuse, vec3 texSpecular, float shininess, int layerIndex) {
@@ -261,4 +279,35 @@ float calc_shadows_spot(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal, int 
     shadow /= 9.0;
 
     return shadow;
+}
+
+float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightIndex, vec3 viewPos){
+    vec3 fragToLight = fragPos - lightPos;
+    float currentDepth = length(fragToLight);
+
+    // If the fragment is outside the shadow cubemap's far plane, don't shadow it
+    if (currentDepth >= farPlane) {
+        return 0.0;
+    }
+
+    float shadow = 0.0;
+    float bias = 0.05;
+    int samples = 20;
+    float viewDistance = length(viewPos - fragPos);
+    // Slightly widen the PCF radius with distance so close shadows stay crisp
+    float diskRadius = (1.0 + (viewDistance / farPlane)) / 25.0;
+
+    for (int i = 0; i < samples; ++i) {
+        float closestDepth = texture(
+            u_ShadowMaps_PointLight,
+            vec4(fragToLight + sampleOffsetDirections[i] * diskRadius, float(lightIndex))
+        ).r;
+        closestDepth *= farPlane; // Undo the [0, 1] normalization
+
+        if (currentDepth - bias > closestDepth) {
+            shadow += 1.0;
+        }
+    }
+
+    return shadow / float(samples);
 }

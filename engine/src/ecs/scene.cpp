@@ -44,6 +44,18 @@ Entity Scene::create_directional_light(const std::string& name, glm::vec3 color)
     return entity;
 }
 
+Entity Scene::create_point_light(const std::string &name, glm::vec3 color){
+    Entity entity(_registry.create(), this);
+    entity.addComponent<TransformComponent>();
+    auto& light = entity.addComponent<PointLightComponent>();
+    light._color = color;
+
+    auto& tag = entity.addComponent<TagComponent>();
+    tag._tag = name;
+
+    return entity;
+}
+
 Entity Scene::create_particle_system(const ParticleSystemDesc& desc) {
     Entity entity = create_entity(desc.name); // Adds TagComponent + TransformComponent
     entity.getComponent<TransformComponent>().setPosition(desc.position);
@@ -58,10 +70,6 @@ Entity Scene::create_particle_system(const ParticleSystemDesc& desc) {
 
     return entity;
 }
-
-// Entity Scene::create_camera(const std::string& name){
-//     return create_entity(name);
-// }
 
 Entity Scene::create_3d_model(ResourceManager& res_mgr, const std::string& name, const std::string& path, const std::string& shader, const std::string& v_path, const std::string& f_path){
     Entity entity(_registry.create(), this);
@@ -124,6 +132,15 @@ std::vector<SpotLightComponent> Scene::get_active_spot_lights() const {
     auto view = _registry.view<SpotLightComponent>();
     for(auto entity : view) {
         lights.push_back(view.get<SpotLightComponent>(entity));
+    }
+    return lights;
+}
+
+std::vector<PointLightComponent> Scene::get_active_point_lights() const {
+    std::vector<PointLightComponent> lights;
+    auto view = _registry.view<PointLightComponent>();
+    for(auto entity : view) {
+        lights.push_back(view.get<PointLightComponent>(entity));
     }
     return lights;
 }
