@@ -12,7 +12,7 @@ opengl_particle_renderer::opengl_particle_renderer(int maxParticles){
     Init(maxParticles);
 }
 
-void opengl_particle_renderer::SetParticleShader(Shader *&_shader){
+void opengl_particle_renderer::SetParticleShader(const std::shared_ptr<Shader>& _shader){
     this->_particleShader = _shader;
 }
 
@@ -70,13 +70,12 @@ void opengl_particle_renderer::Init(int maxParticles){
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
 
-
 }
 
 void opengl_particle_renderer::BeginParticleRendering(const Camera3D &cam){
     _particleShader->bindShader();
-    _particleShader->setMat4("projection", cam.getProjectionMatrix());
-    _particleShader->setMat4("view", cam.getViewMatrix());
+    _particleShader->setMat4("uProjection", cam.getProjectionMatrix());
+    _particleShader->setMat4("uView", cam.getViewMatrix());
 
     glBindVertexArray(_quadVAO);
     glEnable(GL_BLEND);

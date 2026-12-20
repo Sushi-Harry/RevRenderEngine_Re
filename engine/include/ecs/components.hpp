@@ -10,6 +10,7 @@
 #include "glm/glm.hpp"
 #include "glm/gtc/matrix_transform.hpp"
 #include "glm/gtx/quaternion.hpp"
+#include "renderer/particle_system.hpp"
 
 enum class REV_TEXTURE_TYPE : uint8_t{
     REV_DIFFUSE,
@@ -40,37 +41,6 @@ struct VertexComponent{
     glm::vec3 _position;
     glm::vec3 _normal;
     glm::vec2 _tex_coords;
-};
-
-// Particles for the particle system - Man it's been like half a year since i worked on this project.
-// Starting with something easy
-struct Particle{
-    glm::vec3 _position, _speed;
-    glm::vec4 _color;
-    float _size, _angle, _weight;
-
-    float _remainingLife;
-    float _maxLife;
-
-    float _cameraDistanceSq;
-
-    bool operator<(const Particle &other) const {
-        return this->_cameraDistanceSq > other._cameraDistanceSq;
-    }
-};
-
-// Data that the GPU needs
-struct ParticleInstanceData{
-    glm::vec3 _position;
-    glm::vec4 _color;
-    float _size, _angle;
-};
-
-struct EmitterProperties{
-    float _spawnRate; // particles spawned per second
-    glm::vec4 _startColor, _endColor;
-    float _lifetime;
-    float _gravity;
 };
 
 // USED IN THE ECS IMPLEMENTATION
@@ -166,4 +136,11 @@ struct DirectionalLightComponent{
 
 struct CameraComponent{
     uint32_t _id;
+};
+
+struct ParticleEmitterComponent{
+    bool _enabled = false;
+    ParticleSystem _system;
+
+    ParticleEmitterComponent(const EmitterProperties& emitterProps, uint32_t shader_id, bool additive = false, int maxParticles = 1000) : _system(emitterProps, glm::vec3(0.0F), shader_id, additive, maxParticles) {}
 };

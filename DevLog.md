@@ -171,3 +171,15 @@ After a tonne of debugging and what feels like a million path typos I have final
 ### 23 June 2026, [11:05 P.M.]
 Man I added quite a bit of stuff to the gui and though it's still not as good as I'd like it to be, it's still extremely good for testing purposes and it is also very satisfying to use. (Cause all this time, I've been manually editing the code and recompiling the entire project again and again when debugging visual bugs that can't be detected by the compiler or the linker)
 And there's a lot of stuff in the project now too. Safe to say that version 1.0 of RevRenderEngine is ready!!!!!!!!!!!!!!111!!!!!!!!!!!!!!!1!!!!!!!!!!!!!!!
+
+### 20 December 2026 [8:01 P.M.]
+Hell of a comeback man. Implemented the particle system. Wasn't even suppposed to be a part of this project but I did it anyway. Why? Cause its awesome. Eye candy to the moon. And it was so damn awesome to implement. Very happy I went ahead with the idea.
+Here's the technical part of it.
+There's basically a particle renderer sub-system (If you can call it that) called ```ParticleRenderer``` that handles the rendering of the particles. Each particle has some properties (a lot of them actually) so I've got the following structs: 
+1. ```Particle``` which is the data for each particle being drawn
+2. ```ParticleInstanceData``` which is basically just the particle data that has to be uploaded to the gpu
+3. ```EmitterProperties``` which stores the data about how the particles are emitted, how they move, how long they live and things along those lines
+4. ```ParticleSystemDesc``` which is essentially a config for a particle system which is passed for each new particle system when one is initialized using the GUI (Had to add this one cause this was the easy way to integrate Particle System as an entity type in the ECS structure I'm following for all other assets (Almost all other assets (almost...)))
+5. ```ParticleSystem```: This is basically the main particle system class. It has the update, emit and render functions (Doesn't have render function cause ```ParticleRenderer``` handles rendering. It used to have the render function though...)
+
+Man I love this entire field so god damn much. I have no words for it.

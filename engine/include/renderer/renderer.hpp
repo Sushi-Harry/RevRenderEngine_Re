@@ -24,6 +24,6 @@ public:
     virtual void BeginParticleRendering(const Camera3D& cam) = 0;
     virtual void EndParticleRendering() = 0;
     virtual void DrawParticles(const std::vector<ParticleInstanceData>& instances, bool additive = false) = 0;
-
+    virtual void SetParticleShader(const std::shared_ptr<Shader>& _shader) = 0;
     static std::unique_ptr<ParticleRenderer> Create(int maxParticles);
 };

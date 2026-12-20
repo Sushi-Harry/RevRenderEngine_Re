@@ -22,6 +22,8 @@ public:
     Entity create_spot_light(const std::string& name = "Point Light Object", glm::vec3 color = {1.0, 1.0, 1.0});
     // Creates a DIrectional Light type of entity
     Entity create_directional_light(const std::string& name = "Directional Light Object", glm::vec3 color = {1.0, 1.0, 1.0});
+    // Creates a Particle System Entity
+    Entity create_particle_system(const ParticleSystemDesc& desc);
     //  ============================================
     //  || THIS PART IS STILL A WORK IN PROGRESS! ||
     //  ============================================
@@ -36,6 +38,7 @@ public:
 
     std::vector<SpotLightComponent> get_active_spot_lights() const;
     DirectionalLightComponent get_directional_light() const;
+    std::vector<ParticleSystem*> get_active_particle_systems();
 
 private:
     entt::registry _registry;

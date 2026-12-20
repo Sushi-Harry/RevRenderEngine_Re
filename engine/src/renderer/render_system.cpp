@@ -220,14 +220,40 @@ void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene
 
 }
 
-void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems){
-    auto shader = res_mgr.get_shader("default_shader");
+// void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems){
+//     auto shader = res_mgr.get_shader("default_shader");
+//     _particle_renderer->SetParticleShader(shader);
+//     _particle_renderer->BeginParticleRendering(camera);
+//     for(auto& sys : systems){
+//         _particle_renderer->DrawParticles(sys->GetStagingBuffer(), sys->IsAdditive());
+//     }
+//     _particle_renderer->EndParticleRendering();
+// }
 
-    _particle_renderer->BeginParticleRendering(camera);
-    for(auto& sys : systems){
+// Modified particle Pass
+void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems){
+    if(systems.empty()) return;
+
+    uint32_t curr_shader_id = std::numeric_limits<uint32_t>::max();
+    for(auto* sys : systems){
+        if(sys->GetStagingBuffer().empty()) continue;
+        uint32_t shader_id = sys->GetShaderID();
+        if(shader_id != curr_shader_id){
+            if(curr_shader_id != std::numeric_limits<uint32_t>::max()){
+                _particle_renderer->EndParticleRendering();
+            }
+
+            auto shader = res_mgr.get_shader(shader_id);
+            _particle_renderer->SetParticleShader(shader);
+            _particle_renderer->BeginParticleRendering(camera);
+            curr_shader_id = shader_id;
+        }
+
         _particle_renderer->DrawParticles(sys->GetStagingBuffer(), sys->IsAdditive());
     }
-    _particle_renderer->EndParticleRendering();
+    if (curr_shader_id != std::numeric_limits<uint32_t>::max()) {
+        _particle_renderer->EndParticleRendering();
+    }
 }
 
 glm::mat4 RenderSystem::CalculateLightSpaceMatrix(const DirectionalLightComponent& dirLight, const Camera3D& cam){

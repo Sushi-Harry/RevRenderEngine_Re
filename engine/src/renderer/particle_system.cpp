@@ -1,9 +1,11 @@
 #include "renderer/particle_system.hpp"
+#include "core/utilities.hpp"
 
-ParticleSystem::ParticleSystem(const EmitterProperties& emitterProps, const glm::vec3& position, bool additive, int maxParticles) : _position(position){
+ParticleSystem::ParticleSystem(const EmitterProperties& emitterProps, const glm::vec3& position, uint32_t shaderid, bool additive, int maxParticles) : _position(position){
     _maxParticles = maxParticles;
     _isAdditive = additive;
     _emitterProperties = emitterProps;
+    _shader_id = shaderid;
 
     _particles.resize(_maxParticles);
     _stagingBuffer.reserve(_maxParticles);

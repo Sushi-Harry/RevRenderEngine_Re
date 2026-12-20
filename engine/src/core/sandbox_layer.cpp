@@ -28,9 +28,8 @@ void SandboxLayer::onAttach(){
         ._lifetime=100.0F,
         ._gravity=9.81F
     };
-    ParticleSystem* _ps = new ParticleSystem(emitterProps, glm::vec3(0.0F));
-    _particle_systems.push_back(_ps);
-    // std::shared_ptr<Shader> _particleShaderDefault = _resource_manager.get_shader("default_particle");
+    uint32_t _particleShaderId = _resource_manager.load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
+    _scene.create_particle_system({.name="ParticleSystem1", .position=glm::vec3(0.0F), .props=emitterProps, .shader_id=_particleShaderId, .additive=false, .max_particles=1000});
 
     // ENSURE THE SHADER IS LOADED!
     _resource_manager.get_shader("default_shader");
@@ -182,11 +181,6 @@ void SandboxLayer::onUpdate(float deltaTime){
     //     _scene.update_active_slights(_scene_data._spot_lights); // sum slight sum slight
     // }
 
-    // Particle System Updation
-    for(auto& p : _particle_systems){
-        p->Update(deltaTime, _scene_data._camera.getViewPos(), p->GetPosition());
-    }
-
     if(_viewport_focused){
         if (Input::isKeyPressed(Key::REV_KEY_W))
             _scene_data._camera.processKeyboard(camera_movement::FORWARD, deltaTime);
@@ -287,7 +281,8 @@ void SandboxLayer::onUpdate(float deltaTime){
         // ||===`
         // ||
         // || ASS  4 (This one's for all my particles out there man...)
-        _render_system.particlePass(_resource_manager, _scene_data._camera, this->_particle_systems);
+        auto active_particles = _scene.get_active_particle_systems();
+        _render_system.particlePass(_resource_manager, _scene_data._camera, active_particles);
 
         _render_system.ClearRenderQueue();
     _imgui_fbo->unbind();
@@ -432,6 +427,32 @@ void SandboxLayer::drawInspector(){
                     ImGui::SliderFloat("Diffuse", &dir_light._diffuse, 0.0f, 1.0f);
                 }
             }
+
+            if (selected_entity.hasComponent<ParticleSystem>()) {
+                if (ImGui::CollapsingHeader("Particle System Configuration", ImGuiTreeNodeFlags_DefaultOpen)) {
+                    auto& ps = selected_entity.getComponent<ParticleSystem>();
+                    auto& props = ps.GetEmitterProperties();
+
+                    bool additive = ps.IsAdditive();
+                    if (ImGui::Checkbox("Additive Blending", &additive)) {
+                        ps.SetAdditive(additive);
+                    }
+
+                    ImGui::Spacing();
+                    ImGui::Text("Emission");
+                    ImGui::SliderFloat("Spawn Rate", &props._spawnRate, 0.0f, 500.0f);
+                    ImGui::SliderFloat("Lifetime", &props._lifetime, 0.1f, 20.0f);
+
+                    ImGui::Spacing();
+                    ImGui::Text("Physics");
+                    ImGui::SliderFloat("Gravity", &props._gravity, -20.0f, 20.0f);
+
+                    ImGui::Spacing();
+                    ImGui::Text("Color Over Lifetime");
+                    ImGui::ColorEdit4("Start Color", glm::value_ptr(props._startColor));
+                    ImGui::ColorEdit4("End Color", glm::value_ptr(props._endColor));
+                }
+            }
         }else{
             ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1.0f), "Select an entity in the Hierarchy to view its properties.");
         }
@@ -442,6 +463,7 @@ void SandboxLayer::drawSceneHierarchyPanel(){
     ImGui::Begin("Scene Hierarchy");
 
         static bool open_model_menu = false;
+        static bool open_particle_menu = false;
         if(ImGui::BeginPopupContextWindow("Menu", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)){
             if(ImGui::MenuItem("Create Empty Entity")){
                 Entity new_ent = _scene.create_entity("New Entity");
@@ -454,6 +476,9 @@ void SandboxLayer::drawSceneHierarchyPanel(){
             if(ImGui::MenuItem("Create 3D Object")){
                 open_model_menu = true;
             }
+            if(ImGui::MenuItem("Create ParticleSystem")){
+                open_particle_menu = true;
+            }
 
             ImGui::EndPopup();
         }
@@ -463,6 +488,11 @@ void SandboxLayer::drawSceneHierarchyPanel(){
             open_model_menu = false;
         }
 
+        if(open_particle_menu){
+            ImGui::OpenPopup("Create ParticleSystem");
+            open_particle_menu = false;
+        }
+        // MODAL FOR 3D MODEL CREATION
         if (ImGui::BeginPopupModal("Load 3D Model", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
             static char name_buf[128] = "New Model";
             static char path_buf[256] = "revrender/assets/models/";
@@ -480,6 +510,67 @@ void SandboxLayer::drawSceneHierarchyPanel(){
                 );
                 _selected_entity_id = new_model.getEntityID();
 
+                ImGui::CloseCurrentPopup();
+            }
+
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+                ImGui::CloseCurrentPopup();
+            }
+
+            ImGui::EndPopup();
+        }
+
+        // MODAL FOR PARTICLE SYSTEM CREATION
+        if (ImGui::BeginPopupModal("Create ParticleSystem", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
+            static char name_buf[128] = "New Particle Emitter";
+            static glm::vec3 position = { 0.0f, 0.0f, 0.0f };
+            static EmitterProperties props = {
+                ._spawnRate  = 25.0f,
+                ._startColor = glm::vec4(1.0f, 0.6f, 0.1f, 1.0f),
+                ._endColor   = glm::vec4(0.8f, 0.1f, 0.0f, 0.0f),
+                ._lifetime   = 2.0f,
+                ._gravity    = 2.0f
+            };
+            static bool additive = false;
+            static int max_particles = 1000;
+            static char shader_name_buf[128] = "particle_shader";
+
+            ImGui::InputText("Entity Name", name_buf, IM_ARRAYSIZE(name_buf));
+            ImGui::InputText("Shader Name", shader_name_buf, IM_ARRAYSIZE(shader_name_buf));
+            ImGui::DragFloat3("Position", glm::value_ptr(position), 0.1f);
+
+            ImGui::Separator();
+
+            ImGui::SliderFloat("Spawn Rate", &props._spawnRate, 1.0f, 500.0f);
+            ImGui::SliderFloat("Lifetime", &props._lifetime, 0.1f, 20.0f);
+            ImGui::SliderFloat("Gravity", &props._gravity, -20.0f, 20.0f);
+            ImGui::ColorEdit4("Start Color", glm::value_ptr(props._startColor));
+            ImGui::ColorEdit4("End Color", glm::value_ptr(props._endColor));
+
+            ImGui::Separator();
+
+            ImGui::Checkbox("Additive Blending", &additive);
+            ImGui::InputInt("Max Particles", &max_particles);
+            if (max_particles < 1) max_particles = 1;
+
+            ImGui::Separator();
+
+            if (ImGui::Button("Create", ImVec2(120, 0))) {
+                auto shader = _resource_manager.get_shader(std::string(shader_name_buf));
+                uint32_t shader_id = shader ? shader->_id : 0;
+
+                ParticleSystemDesc desc{
+                    .name          = std::string(name_buf),
+                    .position      = position,
+                    .props         = props,
+                    .shader_id     = shader_id,
+                    .additive      = additive,
+                    .max_particles = max_particles
+                };
+
+                Entity new_ps = _scene.create_particle_system(desc);
+                _selected_entity_id = new_ps.getEntityID();
                 ImGui::CloseCurrentPopup();
             }
 

@@ -44,6 +44,21 @@ Entity Scene::create_directional_light(const std::string& name, glm::vec3 color)
     return entity;
 }
 
+Entity Scene::create_particle_system(const ParticleSystemDesc& desc) {
+    Entity entity = create_entity(desc.name); // Adds TagComponent + TransformComponent
+    entity.getComponent<TransformComponent>().setPosition(desc.position);
+
+    entity.addComponent<ParticleSystem>(
+        desc.props,
+        desc.position,
+        desc.shader_id,
+        desc.additive,
+        desc.max_particles
+    );
+
+    return entity;
+}
+
 // Entity Scene::create_camera(const std::string& name){
 //     return create_entity(name);
 // }
@@ -82,6 +97,13 @@ void Scene::onUpdate(float deltaTime, const Camera3D& cam, RenderSystem& render_
             render_sys.Submit(packet, res_mgr);
         }
     }
+
+    auto particle_view = _registry.view<TransformComponent, ParticleSystem>();
+    for (auto entity : particle_view) {
+        auto& transform = particle_view.get<TransformComponent>(entity);
+        auto& ps = particle_view.get<ParticleSystem>(entity);
+        ps.Update(deltaTime, cam.getViewPos(), transform.GetPosition());
+    }
 }
 
 void Scene::update_active_slights(const std::vector<SpotLightComponent>& updated_data){
@@ -115,6 +137,16 @@ DirectionalLightComponent Scene::get_directional_light() const {
     DirectionalLightComponent inactive_light;
     inactive_light._enabled = false;
     return inactive_light;
+}
+
+std::vector<ParticleSystem*> Scene::get_active_particle_systems(){
+    std::vector<ParticleSystem*> active_systems;
+    auto view = _registry.view<ParticleSystem>();
+    for (auto entity : view) {
+        auto& ps = view.get<ParticleSystem>(entity);
+        active_systems.push_back(&ps);
+    }
+    return active_systems;
 }
 
 // Coast to coast, LA to Chicago, western male
