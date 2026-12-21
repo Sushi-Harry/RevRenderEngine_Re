@@ -82,7 +82,7 @@ void SandboxLayer::onAttach(){
     // Initializing the shadowmap for spot light
     ShadowMapSpecs spotspecs = {._type=ShadowMapType::REV_SHADOW_MAP_SPOT, ._width=1024, ._height=1024, ._slices=4};
     _spot_shadow_map = ShadowMap::Create(spotspecs);
-    ShadowMapSpecs pointSpecs = {._type=ShadowMapType::REV_SHADOW_MAP_POINT, ._width=1024, ._height=1024, ._slices=4};
+    ShadowMapSpecs pointSpecs = {._type=ShadowMapType::REV_SHADOW_MAP_POINT, ._width=512, ._height=512, ._slices=4};
     _point_shadow_map = ShadowMap::Create(pointSpecs);
 
     // Initializing framebuffer for displaying everything in an imgui window
@@ -117,6 +117,12 @@ void SandboxLayer::onAttach(){
     _postprocessing_system.AddEffect<Pixelation>();
     _postprocessing_system.AddEffect<CRT>();
     _postprocessing_system.AddEffect<FilmGrain>();
+
+    // Timers
+    _point_shadow_timer.Init();
+    _geom_timer.Init();
+    _lighting_timer.Init();
+    _post_timer.Init();
 }
 
 void SandboxLayer::onEvent(Event& e){
@@ -215,11 +221,13 @@ void SandboxLayer::onUpdate(float deltaTime){
         _directional_shadow_map->UnbindFramebuffer();
     }
     // This loop is for the point light shadows
+    _point_shadow_timer.Begin();
     if(!_scene_data._point_lights.empty()){
         _point_shadow_map->BindFramebuffer();
             for(int i = 0; i < _scene_data._point_lights.size(); i++){
                 auto& pl = _scene_data._point_lights[i];
                 if(!pl._enabled) continue;
+                if(!_render_system.AnyCasterInSphere(pl._position, pl._far_plane)) continue;
 
                 auto matrices = _render_system.CalculatePointLightSpaceMatrices(pl, pl._far_plane);
 
@@ -228,16 +236,12 @@ void SandboxLayer::onUpdate(float deltaTime){
                     GeneralRenderCalls::clear_depth_buffer_bit_only();
 
                     // Sends matrices[face] to the GPU and draws _render_queue
-                    _render_system.PointLightShadowMappingRenderPass(
-                        _resource_manager,
-                        matrices[face],
-                        pl._position,
-                        pl._far_plane
-                    );
+                    _render_system.ShadowMappingRenderPass(_resource_manager, matrices[face]);
                 }
             }
         _point_shadow_map->UnbindFramebuffer();
     }
+    _point_shadow_timer.End();
     // This loop is for spot light shadows
     if(!_scene_data._spot_lights.empty()){
         _spot_shadow_map->BindFramebuffer();
@@ -263,12 +267,13 @@ void SandboxLayer::onUpdate(float deltaTime){
     // ||===`
     // ||
     // || ASS  1
+    _geom_timer.Begin();
     _geometry_fbo->bind();
         GeneralRenderCalls::clear();
         GeneralRenderCalls::clear_fb_color_attchment(3, -1);
         _render_system.geometryPass(_resource_manager);
     _geometry_fbo->unbind();
-
+    _geom_timer.End();
     // .====.
     // ||  ||
     // ||===`
@@ -285,7 +290,9 @@ void SandboxLayer::onUpdate(float deltaTime){
         _scene_data._point_shadow_map_id = _point_shadow_map->GetTextureID();
 
         glDisable(GL_DEPTH_TEST);
-        _render_system.lightingPass(_resource_manager, _scene_data);
+        _lighting_timer.Begin();
+            _render_system.lightingPass(_resource_manager, _scene_data);
+        _lighting_timer.End();
         glEnable(GL_DEPTH_TEST);
 
         // .====.
@@ -318,7 +325,9 @@ void SandboxLayer::onUpdate(float deltaTime){
     PostProcessingContext ctx{};
     ctx._resolution = glm::vec2(_viewport_size.x, _viewport_size.y);
     ctx._time = GeneralRenderCalls::get_time();
-    _final_scene_texture_id = _postprocessing_system.Execute(_imgui_fbo->get_color_attachment_id(), _resource_manager, ctx);
+    _post_timer.Begin();
+        _final_scene_texture_id = _postprocessing_system.Execute(_imgui_fbo->get_color_attachment_id(), _resource_manager, ctx);
+    _post_timer.End();
 }
 
 void SandboxLayer::onRenderGUI() {
@@ -328,7 +337,13 @@ void SandboxLayer::onRenderGUI() {
     drawInspector();
 
     ImGui::Begin("Performance");
+        const auto& stats = _render_system.GetCullStats();
         ImGui::Text("Application Performance: %.3f ms/frame (%.1f FPS)", 1000.0F / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+        ImGui::Text("Point Shadows: %.2f ms", _point_shadow_timer._ms);
+        ImGui::Text("Geometry Pass: %.2f ms", _geom_timer._ms);
+        ImGui::Text("Lighting Pass: %.2f ms", _lighting_timer._ms);
+        ImGui::Text("Post Processing Pass: %.2f ms", _post_timer._ms);
+        ImGui::Text("Shadows Drawn: %u \nShadows Culled: %u", stats._shadow_drawn, stats._shadow_culled);
     ImGui::End();
 
     ImGui::Begin("Post Processing");

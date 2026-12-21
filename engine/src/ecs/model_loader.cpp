@@ -50,12 +50,14 @@ Model ModelLoader::load_to_gpu(const std::string& path, ResourceManager& resMgr)
 Mesh ModelLoader::upload_mesh(aiMesh* mesh, const aiScene* scene, const std::string& directory, ResourceManager& resMgr, glm::mat4 global_transform){
     std::vector<VertexComponent> vertices;
     std::vector<uint32_t> indices;
+    AABB local_aabb;
 
     for(int i = 0; i < mesh->mNumVertices; i++){
         VertexComponent vertex{};
 
         // Extracting the position data
         vertex._position = { mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z };
+        local_aabb.Expand(vertex._position);
         // Extracting the normal data
         if(mesh->HasNormals())
             vertex._normal = { mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z };
@@ -92,7 +94,7 @@ Mesh ModelLoader::upload_mesh(aiMesh* mesh, const aiScene* scene, const std::str
     std::shared_ptr<ElementBuffer> ebo = ElementBuffer::Create(indices.data(), indices.size(), BufferUsageType::STATIC);
     vao->setElementBuffer(ebo);
 
-    return Mesh{ ._vert_array=vao, ._local_transform=global_transform };
+    return Mesh{ ._vert_array=vao, ._local_transform=global_transform, ._local_aabb=local_aabb };
 }
 
 void ModelLoader::process_node(aiNode* node, const aiScene* scene, Model& container, const std::string& directory, ResourceManager& resMgr, glm::mat4 parent_transform){

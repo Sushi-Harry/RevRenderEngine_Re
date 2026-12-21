@@ -188,3 +188,12 @@ Man I love this entire field so god damn much. I have no words for it.
 Had nothing better to do so I just added point lights along with the shadow maps for the point lights cause I had left point lights out entirely when I was adding lights cause I was lazy as hell. But they work now. 
 Need to work on performance improvement with the point lights though.
 For now, No pointlights being used gives me about 128 fps on my iGPU (It's whatever the igpu is available on the i5-12450H) and it drops to 53 fps when the point light is turned on.
+
+### Same day [7:27 P.M.]
+So I'm now working on improving the point light performance. Currently it eats up about __12ms__ per frame. Which is a bit too much. So first I'm gonna just reduce the shadow map resolution from __1024x1024__ to __512x512__ but that's just a temporary thing since it lowers the visual quality. I'll just see where it goes.
+So as expected, it doesn't do much good. Just a __0.5-1ms__ improvement.
+So next step is to try to reuse the shadow map shader for the point lights too. 
+
+Alright so after a long break I've decided that I'm just gonna go all in on optimization for a couple of sessions.
+This is harder than I thought. I've modified the shaders multiple times but I can't figure out why it's so damn expensive to use a single point light.
+Still hovering at __9-10 ms__ per frame for just the point light. Fixed some issues with the point light shadows too.

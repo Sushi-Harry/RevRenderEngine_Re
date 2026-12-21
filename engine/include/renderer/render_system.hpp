@@ -9,6 +9,11 @@
 #include "renderer/skybox.hpp"
 #include "renderer/uniform_buffer.hpp"
 
+struct CullStats{
+    uint32_t _shadow_drawn = 0;
+    uint32_t _shadow_culled = 0;
+};
+
 class RenderSystem {
 public:
     void Init();
@@ -29,7 +34,11 @@ public:
     void ClearRenderQueue();
     void EndFrame(ResourceManager& res_mgr, const SceneData& scene_data);
 
+    bool AnyCasterInSphere(const glm::vec3& center, float radius) const;
+    const CullStats& GetCullStats() const { return _cull_stats;}
+
 private:
+    CullStats _cull_stats;
     std::vector<RenderCall> _render_queue;
     std::shared_ptr<UniformBuffer> _camera_ubo;
     std::shared_ptr<UniformBuffer> _lights_ubo;

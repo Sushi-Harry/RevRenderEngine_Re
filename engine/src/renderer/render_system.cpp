@@ -4,6 +4,7 @@
 #include "renderer/render_system.hpp"
 #include "renderer/render_calls.hpp"
 #include "renderer/material.hpp"
+#include "renderer/culling.hpp"
 
 void RenderSystem::Init(){
     _camera_ubo = UniformBuffer::Create(sizeof(CameraBufferData), 0);
@@ -124,8 +125,15 @@ void RenderSystem::ShadowMappingRenderPass(ResourceManager& res_mgr, const glm::
     shadow_map_shader->bindShader();
     shadow_map_shader->setMat4("u_LightSpaceMatrix", light_space_mat);
 
+    const Frustum light_frustum = Frustum::FromMatrix(light_space_mat);
+
     std::shared_ptr<VertexArray> current_vao = nullptr;
     for(const auto& call : _render_queue){
+        if(!light_frustum.IntersectsAABB(call._world_aabb)){
+            _cull_stats._shadow_culled++;
+            continue;
+        }
+
         if(call._vao != current_vao){
             call._vao->bind();
             current_vao = call._vao;
@@ -133,6 +141,7 @@ void RenderSystem::ShadowMappingRenderPass(ResourceManager& res_mgr, const glm::
         shadow_map_shader->setMat4("u_ModelMatrix", call._model_matrix);
 
         DrawCommands::DrawIndexed(call._idx_count);
+        _cull_stats._shadow_drawn++;
     }
     DrawCommands::UnbindVAO();
 }
@@ -312,7 +321,7 @@ glm::mat4 RenderSystem::CalculateLightSpaceMatrix(const SpotLightComponent& sptL
 }
 
 std::array<glm::mat4, 6> RenderSystem::CalculatePointLightSpaceMatrices(const PointLightComponent& light, float far_plane){
-    const float near_plane =0.1F;
+    const float near_plane =0.5F;
     glm::mat4 shadow_proj = glm::perspective(glm::radians(90.0F), 1.0f, near_plane, far_plane);
 
     const glm::vec3& pos = light._position;
@@ -329,4 +338,14 @@ std::array<glm::mat4, 6> RenderSystem::CalculatePointLightSpaceMatrices(const Po
 
 void RenderSystem::ClearRenderQueue(){
     _render_queue.clear();
+    _cull_stats = {};
+}
+
+bool RenderSystem::AnyCasterInSphere(const glm::vec3 &center, float radius) const{
+    for(const auto& call : _render_queue){
+        if(SphereIntersectsAABB(center, radius, call._world_aabb)){
+            return true;
+        }
+    }
+    return false;
 }

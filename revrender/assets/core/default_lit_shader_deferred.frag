@@ -107,9 +107,17 @@ const vec3 sampleOffsetDirections[20] = vec3[](
     vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
 );
 
+float computeCubeDepth(vec3 fragToLight, float nearPlane, float farPlane){
+    vec3 absVec = abs(fragToLight);
+    float localZ = max(absVec.x, max(absVec.y, absVec.z));
+    float a = farPlane / (farPlane - nearPlane);
+    float b = (farPlane * nearPlane) / (farPlane - nearPlane);
+    return a - (b / localZ);
+}
+
 float calc_shadows_directional(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal);
 float calc_shadows_spot(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal, int layerIndex);
-float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightIndex, vec3 viewPos);
+float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightIndex, vec3 viewPos, vec3 normal);
 
 vec3 calc_spot_light(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 texDiffuse, vec3 texSpecular, float shininess, int layerIndex);
 vec3 calc_directional_light(DirectionalLight light, vec3 normal, vec3 fragPos, vec3 viewDir, vec3 texDiffuse, vec3 texSpecular, float shininess);
@@ -187,7 +195,7 @@ vec3 calc_point_light(PointLight light, int lightIndex, vec3 normal, vec3 fragPo
     vec3 diffuse  = light._color * light._diffuse  * diff   * albedo * attenuation;
     vec3 specular = light._color * light._specular * spec   * specStrength * attenuation;
 
-    float shadow = calc_shadows_point(fragPos, light._position, light._far_plane, lightIndex, viewPos);
+    float shadow = calc_shadows_point(fragPos, light._position, light._far_plane, lightIndex, viewPos, normal);
     return ambient + (1.0 - shadow) * (diffuse + specular);
 }
 
@@ -281,33 +289,88 @@ float calc_shadows_spot(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal, int 
     return shadow;
 }
 
-float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightIndex, vec3 viewPos){
-    vec3 fragToLight = fragPos - lightPos;
-    float currentDepth = length(fragToLight);
+// float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightIndex, vec3 viewPos){
+//     vec3 fragToLight = fragPos - lightPos;
+//     float currentDepth = length(fragToLight);
 
-    // If the fragment is outside the shadow cubemap's far plane, don't shadow it
-    if (currentDepth >= farPlane) {
+//     // If the fragment is outside the shadow cubemap's far plane, don't shadow it
+//     if (currentDepth >= farPlane) {
+//         return 0.0;
+//     }
+
+//     float shadow = 0.0;
+//     float bias = 0.05;
+//     int samples = 20;
+//     float viewDistance = length(viewPos - fragPos);
+//     // Slightly widen the PCF radius with distance so close shadows stay crisp
+//     float diskRadius = (1.0 + (viewDistance / farPlane)) / 25.0;
+
+//     for (int i = 0; i < samples; ++i) {
+//         float closestDepth = texture(
+//             u_ShadowMaps_PointLight,
+//             vec4(fragToLight + sampleOffsetDirections[i] * diskRadius, float(lightIndex))
+//         ).r;
+//         closestDepth *= farPlane; // Undo the [0, 1] normalization
+
+//         if (currentDepth - bias > closestDepth) {
+//             shadow += 1.0;
+//         }
+//     }
+
+//     return shadow / float(samples);
+// }
+
+float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightIndex, vec3 viewPos, vec3 normal) {
+    vec3 fragToLight = fragPos - lightPos;
+    float nearPlane = 0.5;
+
+    vec3 absVec = abs(fragToLight);
+    float localZ = max(absVec.x, max(absVec.y, absVec.z));
+    if (localZ <= nearPlane || localZ >= farPlane) {
         return 0.0;
     }
 
-    float shadow = 0.0;
-    float bias = 0.05;
-    int samples = 20;
-    float viewDistance = length(viewPos - fragPos);
-    // Slightly widen the PCF radius with distance so close shadows stay crisp
-    float diskRadius = (1.0 + (viewDistance / farPlane)) / 25.0;
+    // Negative when surface faces the light (normal is perpendicular to plane)
+    float planeDist = dot(normal, fragToLight);
+    if (planeDist >= 0.0) {
+        return 0.0;
+    }
 
+    float currentDepth = computeCubeDepth(fragToLight, nearPlane, farPlane);
+    float nDotL = clamp(-planeDist / length(fragToLight), 0.0, 1.0);
+    float bias = max(0.001 * (1.0 - nDotL), 0.0003);
+
+    // Center sample
+    float centerDepth = texture(u_ShadowMaps_PointLight, vec4(fragToLight, float(lightIndex))).r;
+    float shadow = (currentDepth - bias > centerDepth) ? 1.0 : 0.0;
+
+    float diskRadius = length(fragToLight) * 0.01;
+    int samples = 20;
     for (int i = 0; i < samples; ++i) {
+        vec3 sampleDir = fragToLight + sampleOffsetDirections[i] * diskRadius;
+        float denom = dot(normal, sampleDir);
+
+        float sampleDepth = currentDepth;
+        if (denom < -0.001) {
+            float t = clamp(planeDist / denom, 0.5, 1.5);
+            vec3 hitPos = sampleDir * t;
+            vec3 absHit = abs(hitPos);
+            float hitZ = max(absHit.x, max(absHit.y, absHit.z));
+            if (hitZ <= nearPlane || hitZ >= farPlane) {
+                continue;
+            }
+            sampleDepth = computeCubeDepth(hitPos, nearPlane, farPlane);
+        }
+
         float closestDepth = texture(
             u_ShadowMaps_PointLight,
-            vec4(fragToLight + sampleOffsetDirections[i] * diskRadius, float(lightIndex))
+            vec4(sampleDir, float(lightIndex))
         ).r;
-        closestDepth *= farPlane; // Undo the [0, 1] normalization
 
-        if (currentDepth - bias > closestDepth) {
+        if (sampleDepth - bias > closestDepth) {
             shadow += 1.0;
         }
     }
 
-    return shadow / float(samples);
+    return shadow / float(samples + 1);
 }

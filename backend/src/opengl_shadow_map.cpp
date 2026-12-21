@@ -43,6 +43,8 @@ void opengl_shadow_map::AllocateResources() {
     glTextureParameteri(_texture_id, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTextureParameteri(_texture_id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     if(_specs._type == ShadowMapType::REV_SHADOW_MAP_POINT){
+        glTextureParameteri(_texture_id, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTextureParameteri(_texture_id, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTextureParameteri(_texture_id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTextureParameteri(_texture_id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glTextureParameteri(_texture_id, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);

@@ -2,6 +2,7 @@
 
 #include "entt/entity/fwd.hpp"
 #include "renderer/api.hpp"
+#include "renderer/culling.hpp"
 
 
 class GeneralRenderCalls{
@@ -73,6 +74,8 @@ struct RenderCall{
 
     bool _is_transparent = false;
     float _dist_to_cam = 0.0F;
+
+    AABB _world_aabb;
 };
 
 class DrawCommands{
