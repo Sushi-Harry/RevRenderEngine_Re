@@ -24,6 +24,8 @@ public:
     void geometryPass(ResourceManager& res_mgr);
     void lightingPass(ResourceManager& res_mgr, const SceneData& scene_data, bool use_pbr);
     void particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems);
+    // Voxeliztion pass(es) / optionally plural cause I'm only adding it for static geometry right now
+    void voxelizeStaticScene(ResourceManager& res_mgr, int _viewportx, int viewporty);
 
     void Submit(const RenderCall& _render_packet, ResourceManager& res_mgr);
     void ShadowMappingRenderPass(ResourceManager& res_mgr, const glm::mat4& light_space_matrix);
@@ -36,7 +38,19 @@ public:
 
     bool AnyCasterInSphere(const glm::vec3& center, float radius) const;
     const CullStats& GetCullStats() const { return _cull_stats;}
+    bool IsDirtyForVoxelization() const { return _voxelConfig._dirty; }
+    void SetVoxelizationDirty() { _voxelConfig._dirty = true; }
+    void SetVoxelizationNotDirty() { _voxelConfig._dirty = false; }
 
+    struct VXGISettings{
+        int _resolution = 128;
+        glm::vec3 _gridMin = glm::vec3(-10.0F);
+        glm::vec3 _gridMax = glm::vec3(10.0F);
+        uint32_t _texture3D = 0;
+        // A flag for when the scene's static geometry moves
+        bool _dirty = true;
+    };
+    VXGISettings _voxelConfig;
 private:
     CullStats _cull_stats;
     std::vector<RenderCall> _render_queue;

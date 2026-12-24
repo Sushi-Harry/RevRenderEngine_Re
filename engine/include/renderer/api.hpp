@@ -17,6 +17,11 @@ public:
     virtual void clear_depth_buffer_bit_only() = 0;
     virtual void toggle_cursor_input_mode(CursorInputMode mode) = 0;
 
+    virtual void clearImage3D(uint32_t texture_id) = 0;
+    virtual void bindImageTexture(uint32_t unit, uint32_t texture_id, int access) = 0;
+    virtual void beginVoxelizationPass(uint32_t resolution) = 0;
+    virtual void endVoxelizationPass(uint32_t window_width, uint32_t window_height) = 0;
+
     virtual void drawElements(const std::shared_ptr<VertexArray>& vert_array, uint32_t idx_cnt = 0) = 0;
     virtual void drawLines(const std::shared_ptr<VertexArray>& vert_array, uint32_t vert_cnt) = 0;
 

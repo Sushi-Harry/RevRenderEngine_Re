@@ -177,11 +177,6 @@ bool SandboxLayer::onMouseMoved(MouseMoved& e){
 
 void SandboxLayer::onUpdate(float deltaTime){
 
-    // Yet to determine if this is important
-    // if(!_scene_data._spot_lights.empty()){
-    //     _scene.update_active_slights(_scene_data._spot_lights); // sum slight sum slight
-    // }
-
     if(_viewport_focused){
         if (Input::isKeyPressed(Key::REV_KEY_W))
             _scene_data._camera.processKeyboard(camera_movement::FORWARD, deltaTime);
@@ -202,6 +197,16 @@ void SandboxLayer::onUpdate(float deltaTime){
     _scene_data._directional_light = _scene.get_directional_light();
     _scene_data._spot_lights = _scene.get_active_spot_lights();
     _scene_data._point_lights = _scene.get_active_point_lights();
+
+    // .====.
+    // ||  ||
+    // ||===`
+    // ||
+    // || ASS  for VOXELIZATION
+    if(_render_system.IsDirtyForVoxelization()){
+        _render_system.voxelizeStaticScene(_resource_manager, _viewport_size.x, _viewport_size.y);
+        _render_system.SetVoxelizationNotDirty();
+    }
 
     // This is for directional light shadows
     if(_scene_data._directional_light._enabled){
@@ -554,6 +559,7 @@ void SandboxLayer::drawInspector(){
                         ImGui::PushID(static_cast<int>(mat_id));
                         std::string label = "Material " + std::to_string(i) + " (ID: " + std::to_string(mat_id) + ")";
                         if (ImGui::TreeNodeEx(label.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+                            ImGui::ColorEdit3("Base Color", &mat._base_color[0]);
                             ImGui::SliderFloat("Roughness", &mat._roughness, 0.04f, 1.0f);
                             ImGui::SliderFloat("Metalness", &mat._metalness, 0.0f, 1.0f);
                             ImGui::Checkbox("Use Roughness Map", &mat._has_roughness_map);

@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <cstdlib>
+#include "glad/glad.h"
 
 enum TextureSlots : uint32_t {
     // This is not global. This will be used per-model
@@ -19,6 +20,12 @@ enum TextureSlots : uint32_t {
 enum CursorInputMode : uint8_t{
     REV_CURSOR_DISABLED,
     REV_CURSOR_NORMAL,
+};
+
+enum ImageAccess {
+    REV_READ_ONLY = GL_READ_ONLY,
+    REV_WRITE_ONLY = GL_WRITE_ONLY,
+    REV_READ_WRITE = GL_READ_WRITE
 };
 
 // This function generates a random float in the range [-1.0F, 1.0F]

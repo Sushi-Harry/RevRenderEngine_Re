@@ -1,3 +1,4 @@
+#include "core/application.hpp"
 #include "core/utilities.hpp"
 #include "ecs/render_buffer_data.hpp"
 #include "renderer/renderer.hpp"
@@ -295,6 +296,31 @@ void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera
     if (curr_shader_id != std::numeric_limits<uint32_t>::max()) {
         _particle_renderer->EndParticleRendering();
     }
+}
+
+// Voxelization passes
+// static geometry voxelization pass
+void RenderSystem::voxelizeStaticScene(ResourceManager &res_mgr, int _viewportx, int _viewporty){
+    auto _voxelShader = res_mgr.get_shader("voxelization_shader");
+    // glClearTexImage(_voxelTexture3D, 0, GL_RGBA, GL_FLOAT, nullptr);
+    GeneralRenderCalls::clearImage3D(_voxelConfig._texture3D);
+    GeneralRenderCalls::beginVoxelizationPass(_voxelConfig._resolution);
+    _voxelShader->bindShader();
+    _voxelShader->setVec3("u_GridMin", _voxelConfig._gridMin);
+    _voxelShader->setVec3("u_GridMax", _voxelConfig._gridMax);
+    _voxelShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
+
+    GeneralRenderCalls::bindImageTexture(0, _voxelConfig._texture3D, ImageAccess::REV_WRITE_ONLY);
+
+    for(const auto& call : _render_queue){
+        if(call._is_dynamic) continue;
+        _voxelShader->setMat4("u_Model", call._model_matrix);
+        auto mat = res_mgr.get_material(call._material_id);
+        mat.Apply(res_mgr, _voxelShader);
+
+        DrawCommands::DrawIndexed(call._vao, call._idx_count);
+    }
+    GeneralRenderCalls::endVoxelizationPass(_viewportx, _viewporty);
 }
 
 glm::mat4 RenderSystem::CalculateLightSpaceMatrix(const DirectionalLightComponent& dirLight, const Camera3D& cam){

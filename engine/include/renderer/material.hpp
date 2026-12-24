@@ -16,10 +16,12 @@ public:
     uint32_t _roughness_texture = 1;
     uint32_t _metalness_texture = 1;
     uint32_t _normal_texture    = 2;
+    glm::vec3 _base_color = glm::vec3(1.0F);
 
     // Fallback scalars (used when the corresponding map flag is false)
     float _roughness = 0.5F;
     float _metalness = 0.0F;
+    bool _has_diffuse_map = false;
     bool _has_roughness_map = false;
     bool _has_metalness_map = false;
 

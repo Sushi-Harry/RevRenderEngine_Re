@@ -33,6 +33,7 @@ Model ModelLoader::load_to_gpu(const std::string& path, ResourceManager& resMgr)
             aiMat->GetTexture(aiTextureType_DIFFUSE, 0, &texPath);
             std::string fullPath = directory + "/" + texPath.C_Str();
             new_mat._diffuse_texture = resMgr.load_texture(fullPath, REV_TEXTURE_TYPE::REV_DIFFUSE);
+            new_mat._has_diffuse_map = true;
         }
 
         if (aiMat->GetTextureCount(aiTextureType_DIFFUSE_ROUGHNESS) > 0) {

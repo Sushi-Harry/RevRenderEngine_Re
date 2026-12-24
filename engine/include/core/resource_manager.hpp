@@ -29,7 +29,7 @@ public:
 
     // Shader Loading and Management
     uint32_t load_shader(const std::string& name, const std::shared_ptr<Shader>& shader);
-    uint32_t load_shader(const std::string& name, const std::string& v_path, const std::string& f_path);
+    uint32_t load_shader(const std::string& name, const std::string& v_path, const std::string& f_path, const std::string& g_path = "");
     std::shared_ptr<Shader> get_shader(const std::string& name) const;
     std::shared_ptr<Shader> get_shader(uint32_t id) const;
 

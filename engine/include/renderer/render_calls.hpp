@@ -55,6 +55,22 @@ public:
         return _render_api->get_time();
     }
 
+    static void clearImage3D(uint32_t texture_id){
+        _render_api->clearImage3D(texture_id);
+    }
+
+    static void bindImageTexture(uint32_t unit, uint32_t texture_id, int access){
+        _render_api->bindImageTexture(unit, texture_id, access);
+    }
+
+    static void beginVoxelizationPass(uint32_t resolution){
+        _render_api->beginVoxelizationPass(resolution);
+    }
+
+    static void endVoxelizationPass(uint32_t window_width, uint32_t window_height){
+        _render_api->endVoxelizationPass(window_width, window_height);
+    }
+
 private:
     static std::unique_ptr<RenderingAPI> _render_api;
 };
@@ -74,7 +90,7 @@ struct RenderCall{
 
     bool _is_transparent = false;
     float _dist_to_cam = 0.0F;
-    float _is_dynamic = false;
+    bool _is_dynamic = false;
 
     AABB _world_aabb;
 };

@@ -5,7 +5,7 @@
 
 class opengl_shader : public Shader{
 public:
-    opengl_shader(const std::string& name, const std::string& v_path, const std::string& f_path);
+    opengl_shader(const std::string& name, const std::string& v_path, const std::string& f_path, const std::string& g_path = "");
     ~opengl_shader();
 
     void bindShader() override;

@@ -83,6 +83,8 @@ void ResourceManager::Init(){
     // Loading the shader for deferred lighting
     load_shader("default_shader_deferred", "revrender/assets/core/default_lit_shader_deferred.vert", "revrender/assets/core/default_lit_shader_deferred.frag");
     load_shader("default_shader_deferred_cook_torrance", "revrender/assets/core/default_lit_cook_torrance_deferred.vert", "revrender/assets/core/default_lit_cook_torrance_deferred.frag");
+    // Voxelization Pass Shader // this one also includes a geometry shader
+    load_shader("voxelization_shader", "revrender/assets/core/voxelization.vert", "revrender/assets/core/voxelization.frag", "revrender/assets/core/voxelization.geom");
 
     // Loading the default shader for Particle System
     load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
@@ -108,13 +110,13 @@ uint32_t ResourceManager::load_shader(const std::string& name, const std::shared
     return id;
 }
 
-uint32_t ResourceManager::load_shader(const std::string& name, const std::string& v_path, const std::string& f_path){
+uint32_t ResourceManager::load_shader(const std::string& name, const std::string& v_path, const std::string& f_path, const std::string& g_path){
     if(_shaders_name_to_id.contains(name)){
         return _shaders_name_to_id.at(name);
     }
 
     uint32_t id = _next_shader_id++;
-    _shaders[id] = Shader::Create(name, v_path, f_path);
+    _shaders[id] = Shader::Create(name, v_path, f_path, g_path);
     _shaders_name_to_id[name] = id;
     return id;
 }

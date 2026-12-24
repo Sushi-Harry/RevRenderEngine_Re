@@ -97,3 +97,26 @@ void opengl_renderer::draw_full_screen_quad() {
 float opengl_renderer::get_time(){
     return (float)glfwGetTime();
 }
+
+void opengl_renderer::clearImage3D(uint32_t texture_id){
+    glClearTexImage(texture_id, 0, GL_RGBA, GL_FLOAT, nullptr);
+}
+
+void opengl_renderer::bindImageTexture(uint32_t unit, uint32_t texture_id, int access){
+    glBindImageTexture(unit, texture_id, 0, GL_TRUE, 0, access, GL_RGBA8);
+}
+
+void opengl_renderer::beginVoxelizationPass(uint32_t resolution){
+    glViewport(0, 0, resolution, resolution);
+    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+}
+
+void opengl_renderer::endVoxelizationPass(uint32_t window_width, uint32_t window_height){
+    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_CULL_FACE);
+    glViewport(0, 0, window_width, window_height);
+}

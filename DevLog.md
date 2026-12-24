@@ -202,3 +202,8 @@ Still hovering at __9-10 ms__ per frame for just the point light. Fixed some iss
 May the christmas jingles bless everyone's ears today for I wish you a merry christmas if you're reading this. Thanks for going through my work.
 
 That aside, I've been gone for about 3 days cause I've been studying up a little bit on Compute Shaders and how they work. Really just the basics. And I went through a research paper titled __Including reflections in real-time voxel-based global illumination__. Absolutely awesome to go through even though I didn't really understand everything. I still like to think I get the gist of it. Which is why I'm gonna create a new branch of this project that implements reflections using what that paper accomplishes.
+
+### Same Day [7:36 P.M.]
+Day so bad I started enjoying nature. 
+Done implementing Cook-Torrance Reflectance Model (I mean there's still a little work to do there but yeah, it's almost done). And added a little bit of that PBR magic to the mix. metallic and roughness maps are now supported along with a bunch of extra GUI options.
+Moving on to implementing the voxelization pass from the paper now.

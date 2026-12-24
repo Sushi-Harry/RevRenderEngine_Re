@@ -1,40 +1,49 @@
 #include "opengl_shader.hpp"
 
-std::shared_ptr<Shader> Shader::Create(const std::string &name, const std::string &v_path, const std::string &f_path){
-    return std::make_shared<opengl_shader>(name, v_path, f_path);
+std::shared_ptr<Shader> Shader::Create(const std::string &name, const std::string &v_path, const std::string &f_path, const std::string& g_path){
+    return std::make_shared<opengl_shader>(name, v_path, f_path, g_path);
 }
 
-opengl_shader::opengl_shader(const std::string &name, const std::string &v_path, const std::string &f_path) {
+opengl_shader::opengl_shader(const std::string &name, const std::string &v_path, const std::string &f_path, const std::string& g_path) {
     _name = name;
 
-    std::string vert_code, frag_code;
-
-    std::ifstream vShaderFile, fShaderFile;
+    std::string vert_code, frag_code, geom_code;
+    std::ifstream vShaderFile, fShaderFile, gShaderFile;
 
     vShaderFile.exceptions(std::ifstream::failbit | std::ifstream::badbit);
     fShaderFile.exceptions(std::ifstream::failbit | std::ifstream::badbit);
+    gShaderFile.exceptions(std::ifstream::failbit | std::ifstream::badbit);
 
-    try{
-        vShaderFile.open(v_path); fShaderFile.open(f_path);
+    try {
+        vShaderFile.open(v_path);
+        fShaderFile.open(f_path);
 
         std::stringstream vStream, fStream;
+        vStream << vShaderFile.rdbuf();
+        fStream << fShaderFile.rdbuf();
 
-        vStream << vShaderFile.rdbuf(); fStream << fShaderFile.rdbuf();
+        vShaderFile.close();
+        fShaderFile.close();
 
-        vShaderFile.close(); fShaderFile.close();
+        vert_code = vStream.str();
+        frag_code = fStream.str();
 
-        vert_code = vStream.str(); frag_code = fStream.str();
-    }catch(std::ifstream::failure& e){
+        if (!g_path.empty()) {
+            gShaderFile.open(g_path);
+            std::stringstream gStream;
+            gStream << gShaderFile.rdbuf();
+            gShaderFile.close();
+            geom_code = gStream.str();
+        }
+    } catch (std::ifstream::failure& e) {
         std::cout << "ERROR::SHADER_LOADING::CANNOT_READ_FILE\n";
     }
-    // Need the const char* type stuff later
-    const char *cc_vert = vert_code.c_str();
-    const char *cc_frag = frag_code.c_str();
 
-    unsigned int vert, frag;
+    const char* cc_vert = vert_code.c_str();
+    const char* cc_frag = frag_code.c_str();
 
-    // Creating the shaders
-    vert = glCreateShader(GL_VERTEX_SHADER); frag = glCreateShader(GL_FRAGMENT_SHADER);
+    unsigned int vert = glCreateShader(GL_VERTEX_SHADER);
+    unsigned int frag = glCreateShader(GL_FRAGMENT_SHADER);
 
     glShaderSource(vert, 1, &cc_vert, nullptr);
     glShaderSource(frag, 1, &cc_frag, nullptr);
@@ -45,14 +54,30 @@ opengl_shader::opengl_shader(const std::string &name, const std::string &v_path,
     opengl_shader::checkCompilationErrors(vert, "VERTEX");
     opengl_shader::checkCompilationErrors(frag, "FRAGMENT");
 
+    unsigned int geom = 0;
+    if (!g_path.empty()) {
+        const char* cc_geom = geom_code.c_str();
+        geom = glCreateShader(GL_GEOMETRY_SHADER);
+        glShaderSource(geom, 1, &cc_geom, nullptr);
+        glCompileShader(geom);
+        opengl_shader::checkCompilationErrors(geom, "GEOMETRY");
+    }
+
     _id = glCreateProgram();
     glAttachShader(_id, vert);
     glAttachShader(_id, frag);
+    if (!g_path.empty()) {
+        glAttachShader(_id, geom);
+    }
     glLinkProgram(_id);
 
     opengl_shader::checkCompilationErrors(_id, "PROGRAM");
+
     glDeleteShader(vert);
     glDeleteShader(frag);
+    if (!g_path.empty()) {
+        glDeleteShader(geom);
+    }
 }
 
 opengl_shader::~opengl_shader(){

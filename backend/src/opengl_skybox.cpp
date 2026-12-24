@@ -47,6 +47,7 @@ void Skybox::draw_setup(){
 }
 
 void Skybox::draw(ResourceManager& res_mgr, const Camera3D& cam, const std::string& cmap_name){
+    glDisable(GL_CULL_FACE);
     glDepthMask(GL_FALSE);
     glDepthFunc(GL_LEQUAL);
 
@@ -62,4 +63,5 @@ void Skybox::draw(ResourceManager& res_mgr, const Camera3D& cam, const std::stri
 
     glDepthFunc(GL_LESS);
     glDepthMask(GL_TRUE);
+    glEnable(GL_CULL_FACE);
 }
