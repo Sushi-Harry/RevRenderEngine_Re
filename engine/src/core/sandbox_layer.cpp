@@ -2,6 +2,7 @@
 #include "ImGuizmo.h"
 #include "events/event_dispatcher.hpp"
 #include <chrono>
+#include <unordered_set>
 #include "core/application.hpp"
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -283,7 +284,7 @@ void SandboxLayer::onUpdate(float deltaTime){
 
         glDisable(GL_DEPTH_TEST);
         _lighting_timer.Begin();
-            _render_system.lightingPass(_resource_manager, _scene_data, true);
+            _render_system.lightingPass(_resource_manager, _scene_data, _use_pbr_lighting);
         _lighting_timer.End();
         glEnable(GL_DEPTH_TEST);
 
@@ -376,6 +377,7 @@ void SandboxLayer::onRenderGUI() {
         uint32_t texID = _final_scene_texture_id;
         ImGui::Image((void*)(intptr_t)texID, ImVec2{ _viewport_size.x, _viewport_size.y }, ImVec2{ 0, 1 }, ImVec2{ 1, 0 });
         colorPicking(*_geometry_fbo);
+
         // ========   .======.
         //    ||     ||
         //    ||     ||   ===.
@@ -411,6 +413,23 @@ void SandboxLayer::onRenderGUI() {
         }
     ImGui::End();
     ImGui::PopStyleVar();
+
+    //     /==/
+    //    /  /
+    //   /  /
+    //  /  /____
+    // /_______/ IGHTING
+    ImGui::Begin("Lighting Settings");
+        ImGui::Checkbox("Use PBR (Cook-Torrance)", &_use_pbr_lighting);
+        ImGui::Separator();
+        if (ImGui::Button("Toggle Directional Light")) {
+            auto view = _scene.get_registry().view<DirectionalLightComponent>();
+            for (auto e : view) {
+                auto& dl = view.get<DirectionalLightComponent>(e);
+                dl._enabled = !dl._enabled;
+            }
+        }
+    ImGui::End();
 }
 
 void SandboxLayer::drawInspector(){
@@ -512,6 +531,40 @@ void SandboxLayer::drawInspector(){
                     ImGui::Text("Color Over Lifetime");
                     ImGui::ColorEdit4("Start Color", glm::value_ptr(props._startColor));
                     ImGui::ColorEdit4("End Color", glm::value_ptr(props._endColor));
+                }
+            }
+
+            if (selected_entity.hasComponent<MeshComponent>()){
+                if(ImGui::CollapsingHeader("Mesh & Materials", ImGuiTreeNodeFlags_DefaultOpen)){
+                    auto& mesh_comp = selected_entity.getComponent<MeshComponent>();
+                    const Model& mdl = _resource_manager.get_model(mesh_comp._model_id);
+
+                    ImGui::Text("Model ID: %u", mesh_comp._model_id);
+                    ImGui::Text("Materials: %zu", mdl._material_ids.size());
+                    ImGui::Separator();
+                    std::unordered_set<uint32_t> used_mat_indices;
+                    for (const auto& mesh : mdl._meshes) {
+                        used_mat_indices.insert(mesh._material_idx);
+                    }
+                    for (size_t i = 0; i < mdl._material_ids.size(); i++) {
+                        if (!used_mat_indices.contains(static_cast<uint32_t>(i))) continue;
+                        uint32_t mat_id = mdl._material_ids[i];
+                        Material& mat = _resource_manager.get_material_mutable(mat_id);
+
+                        ImGui::PushID(static_cast<int>(mat_id));
+                        std::string label = "Material " + std::to_string(i) + " (ID: " + std::to_string(mat_id) + ")";
+                        if (ImGui::TreeNodeEx(label.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+                            ImGui::SliderFloat("Roughness", &mat._roughness, 0.04f, 1.0f);
+                            ImGui::SliderFloat("Metalness", &mat._metalness, 0.0f, 1.0f);
+                            ImGui::Checkbox("Use Roughness Map", &mat._has_roughness_map);
+                            ImGui::Checkbox("Use Metalness Map", &mat._has_metalness_map);
+
+                            ImGui::TextDisabled("Tex IDs -> Diffuse: %u | Rough: %u | Metal: %u | Normal: %u",
+                                mat._diffuse_texture, mat._roughness_texture, mat._metalness_texture, mat._normal_texture);
+                            ImGui::TreePop();
+                        }
+                        ImGui::PopID();
+                    }
                 }
             }
         }else{

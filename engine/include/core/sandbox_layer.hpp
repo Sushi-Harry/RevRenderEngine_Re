@@ -35,6 +35,8 @@ private:
     float _lastMouseX, _lastMouseY;
     bool _firstMouse;
 
+    bool _use_pbr_lighting = true;
+
     ResourceManager _resource_manager;
     PostProcessingSystem _postprocessing_system;
     RenderSystem _render_system;

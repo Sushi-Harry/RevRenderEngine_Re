@@ -221,6 +221,13 @@ const Material& ResourceManager::get_material(uint32_t id) const {
     return _materials.at(0);
 }
 
+Material& ResourceManager::get_material_mutable(uint32_t id) {
+    if (_materials.contains(id)) {
+        return _materials.at(id);
+    }
+    return _materials.at(0);
+}
+
 
 // |\    /|       ||
 // |\\  //|       ||
