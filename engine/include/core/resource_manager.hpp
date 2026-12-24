@@ -23,7 +23,7 @@ public:
 
     // Material Loading and Management
     uint32_t load_material(const std::string& name, const Material& mat);
-    uint32_t load_material(const std::string& name, uint32_t diffuse, uint32_t specular, std::shared_ptr<Shader> shader);
+    uint32_t load_material(const std::string& name, uint32_t diffuse, uint32_t roughness, uint32_t metalness, std::shared_ptr<Shader> shader, bool has_roughness_map = false, bool has_metalness_map = false );
     const Material& get_material(uint32_t) const;
 
     // Shader Loading and Management

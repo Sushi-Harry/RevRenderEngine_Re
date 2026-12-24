@@ -22,7 +22,7 @@ public:
     void BeginFrame(const Camera3D& cam);
 
     void geometryPass(ResourceManager& res_mgr);
-    void lightingPass(ResourceManager& res_mgr, const SceneData& scene_data);
+    void lightingPass(ResourceManager& res_mgr, const SceneData& scene_data, bool use_pbr);
     void particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems);
 
     void Submit(const RenderCall& _render_packet, ResourceManager& res_mgr);

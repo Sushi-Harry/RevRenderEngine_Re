@@ -1,8 +1,12 @@
 #version 460
 
-layout (location = 0) out vec4 gAlbedoSpec;
-layout (location = 1) out vec4 gNormal;
-layout (location = 2) out vec3 gPosition;
+// RGBA8F, rgb = albedo, a = metalness
+layout (location = 0) out vec4 gAlbedoMetal;
+// RGBA16F, rgb = world normal, a = roughness
+layout (location = 1) out vec4 gNormalRough;
+// RGBA16F, rgb = world pos, a = isDynamic (0.0 or 1.0)
+layout (location = 2) out vec4 gPositionStatic;
+// INT32, entityID
 layout (location = 3) out int gEntityID;
 
 in vec3 FragWorldPos;
@@ -11,21 +15,32 @@ in vec2 FragTexCoords;
 
 struct Material{
     sampler2D _texture_diffuse;
-    sampler2D _texture_specular;
-    float _shininess;
+    sampler2D _texture_roughness;
+    sampler2D _texture_metalness;
+    float _metalness;
+    float _roughness;
+    int _has_roughness_map;
+    int _has_metalness_map;
 };
 
 uniform Material u_Material;
 uniform int u_EntityID;
+uniform float u_IsDynamic; // 0.0 = static, 1.0 = dynamic
 
 void main(){
     vec4 diffuseTexColor = texture(u_Material._texture_diffuse, FragTexCoords);
-    if(diffuseTexColor.a < 0.1) discard;
+    if (diffuseTexColor.a < 0.1) discard;
 
-    gAlbedoSpec.rgb = diffuseTexColor.rgb;
-    gAlbedoSpec.a = texture(u_Material._texture_specular, FragTexCoords).r;
-    gNormal.rgb = normalize(FragNormal);
-    gNormal.a = u_Material._shininess / 256.0;
-    gPosition = FragWorldPos;
+    float roughness = (u_Material._has_roughness_map != 0)
+        ? texture(u_Material._texture_roughness, FragTexCoords).r
+        : u_Material._roughness;
+
+    float metalness = (u_Material._has_metalness_map != 0)
+        ? texture(u_Material._texture_metalness, FragTexCoords).r
+        : u_Material._metalness;
+
+    gAlbedoMetal = vec4(diffuseTexColor.rgb, metalness);
+    gNormalRough = vec4(normalize(FragNormal), clamp(roughness, 0.04, 1.0));
+    gPositionStatic = vec4(FragWorldPos, u_IsDynamic);
     gEntityID = u_EntityID;
 }

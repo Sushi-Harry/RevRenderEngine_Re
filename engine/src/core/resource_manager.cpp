@@ -23,26 +23,37 @@ void ResourceManager::Init(){
     //  |   |         \   /
     //  |   |          \ /
     // =====' EFAULT    =  ALUES
-    //
-    // If you want to access DEFAULT DIFFUSE TEXTURE, use resource_manager.getTexture(0) or resource_manager.getTexture("default_diffuse");
-    // If you want to access DEFAULT SPECULAR TEXTURE, use resource_manager.getTexture(1) or resource_manager.getTexture("default_specular");
-    // If you want to access DEFAULT NORMAL TEXTURE, use resource_manager.getTexture(2) or resource_manager.getTexture("default_normal");
+    // 0 = default_diffuse
+    // 1 = default_roughness
+    // 2 = default_metalness
+    // 3 = default_normal
     _next_tex_id = 0;
+
     auto default_texture_diffuse = Texture2D::CreateDefault(REV_TEXTURE_TYPE::REV_DIFFUSE);
     _textures_2d[_next_tex_id] = default_texture_diffuse;
     _tex_path_to_id["default_diffuse"] = _next_tex_id++;
-    auto default_texture_specular = Texture2D::CreateDefault(REV_TEXTURE_TYPE::REV_SPECULAR);
-    _textures_2d[_next_tex_id] = default_texture_specular;
-    _tex_path_to_id["default_specular"] = _next_tex_id++;
+
+    auto default_texture_roughness = Texture2D::CreateDefault(REV_TEXTURE_TYPE::REV_ROUGHNESS);
+    _textures_2d[_next_tex_id] = default_texture_roughness;
+    _tex_path_to_id["default_roughness"] = _next_tex_id++;
+
+    auto default_texture_metalness = Texture2D::CreateDefault(REV_TEXTURE_TYPE::REV_METALNESS);
+    _textures_2d[_next_tex_id] = default_texture_metalness;
+    _tex_path_to_id["default_metalness"] = _next_tex_id++;
+
     auto default_texture_normal = Texture2D::CreateDefault(REV_TEXTURE_TYPE::REV_NORMAL);
     _textures_2d[_next_tex_id] = default_texture_normal;
     _tex_path_to_id["default_normal"] = _next_tex_id++;
 
     Material default_material;
-    default_material._diffuse_texture = 0;
-    default_material._specular_texture = 1;
-    default_material._normal_texture = 2;
-    default_material._shininess = 32.0F;
+    default_material._diffuse_texture   = 0;
+    default_material._roughness_texture = 1;
+    default_material._metalness_texture = 2;
+    default_material._normal_texture    = 3;
+    default_material._roughness         = 0.5F;
+    default_material._metalness         = 0.0F;
+    default_material._has_roughness_map = false;
+    default_material._has_metalness_map = false;
     load_material("default_material", default_material);
 
     // Default model loading
@@ -71,6 +82,7 @@ void ResourceManager::Init(){
     load_shader("geometry_buffer", "revrender/assets/core/default_gshader.vert", "revrender/assets/core/default_gshader.frag");
     // Loading the shader for deferred lighting
     load_shader("default_shader_deferred", "revrender/assets/core/default_lit_shader_deferred.vert", "revrender/assets/core/default_lit_shader_deferred.frag");
+    load_shader("default_shader_deferred_cook_torrance", "revrender/assets/core/default_lit_cook_torrance_deferred.vert", "revrender/assets/core/default_lit_cook_torrance_deferred.frag");
 
     // Loading the default shader for Particle System
     load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
@@ -181,16 +193,21 @@ uint32_t ResourceManager::load_material(const std::string& name, const Material&
     return id;
 }
 
-uint32_t ResourceManager::load_material(const std::string& name, uint32_t diffuse, uint32_t specular, std::shared_ptr<Shader> shader){
-    if(_materials_name_to_id.contains(name)){
+uint32_t ResourceManager::load_material(const std::string& name, uint32_t diffuse, uint32_t roughness, uint32_t metalness, std::shared_ptr<Shader> shader, bool has_roughness_map, bool has_metalness_map){
+    if (_materials_name_to_id.contains(name)) {
         return _materials_name_to_id.at(name);
     }
     uint32_t id = _next_mat_id++;
 
     Material new_mat;
-    new_mat._diffuse_texture = diffuse;
-    new_mat._specular_texture = specular;
-    new_mat._normal_texture = 2; // DEFAULT NORMAL TEXTURE EXISTS AT [texture id = 2]
+    new_mat._diffuse_texture   = diffuse;
+    new_mat._roughness_texture = roughness;
+    new_mat._metalness_texture = metalness;
+    new_mat._normal_texture    = 3; // DEFAULT NORMAL TEXTURE AT [texture id = 3]
+    new_mat._has_roughness_map = has_roughness_map;
+    new_mat._has_metalness_map = has_metalness_map;
+    new_mat._shader            = shader;
+
     _materials[id] = new_mat;
     _materials_name_to_id[name] = id;
 

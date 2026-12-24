@@ -23,23 +23,37 @@ Model ModelLoader::load_to_gpu(const std::string& path, ResourceManager& resMgr)
 
     Model modelContainer;
     modelContainer._path = path;
-    // Loading the materials befor anything else
-    for(int i = 0; i < scene->mNumMaterials; i++){
+    // Loading the materials before anything else
+    for (unsigned int i = 0; i < scene->mNumMaterials; i++) {
         aiMaterial* aiMat = scene->mMaterials[i];
         Material new_mat;
-        if(aiMat->GetTextureCount(aiTextureType_DIFFUSE) > 0){
+
+        if (aiMat->GetTextureCount(aiTextureType_DIFFUSE) > 0) {
             aiString texPath;
             aiMat->GetTexture(aiTextureType_DIFFUSE, 0, &texPath);
             std::string fullPath = directory + "/" + texPath.C_Str();
             new_mat._diffuse_texture = resMgr.load_texture(fullPath, REV_TEXTURE_TYPE::REV_DIFFUSE);
         }
-        if(aiMat->GetTextureCount(aiTextureType_SPECULAR) > 0){
+
+        if (aiMat->GetTextureCount(aiTextureType_DIFFUSE_ROUGHNESS) > 0) {
             aiString texPath;
-            aiMat->GetTexture(aiTextureType_SPECULAR, 0, &texPath);
+            aiMat->GetTexture(aiTextureType_DIFFUSE_ROUGHNESS, 0, &texPath);
             std::string fullPath = directory + "/" + texPath.C_Str();
-            new_mat._specular_texture = resMgr.load_texture(fullPath, REV_TEXTURE_TYPE::REV_SPECULAR);
+            new_mat._roughness_texture = resMgr.load_texture(fullPath, REV_TEXTURE_TYPE::REV_ROUGHNESS);
+            new_mat._has_roughness_map = true;
         }
-        uint32_t generated_mat_id = resMgr.load_material(modelContainer._path + "_material_"+std::to_string(i), new_mat);
+
+        if (aiMat->GetTextureCount(aiTextureType_METALNESS) > 0) {
+            aiString texPath;
+            aiMat->GetTexture(aiTextureType_METALNESS, 0, &texPath);
+            std::string fullPath = directory + "/" + texPath.C_Str();
+            new_mat._metalness_texture = resMgr.load_texture(fullPath, REV_TEXTURE_TYPE::REV_METALNESS);
+            new_mat._has_metalness_map = true;
+        }
+
+        uint32_t generated_mat_id = resMgr.load_material(
+            modelContainer._path + "_material_" + std::to_string(i), new_mat
+        );
         modelContainer._material_ids.push_back(generated_mat_id);
     }
 

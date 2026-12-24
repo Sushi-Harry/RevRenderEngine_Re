@@ -31,23 +31,15 @@ void SandboxLayer::onAttach(){
     uint32_t _particleShaderId = _resource_manager.load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
     _scene.create_particle_system({.name="ParticleSystem1", .position=glm::vec3(0.0F), .props=emitterProps, .shader_id=_particleShaderId, .additive=false, .max_particles=1000});
 
-    // ENSURE THE SHADER IS LOADED!
-    _resource_manager.get_shader("default_shader");
-
-    // uint32_t _shader_id = _resource_manager.load_shader("cyborg_shader", "revrender/assets/models/cyborg/cyborg.vert", "revrender/assets/models/cyborg/cyborg.frag");
-    uint32_t _shader_id = _resource_manager.load_shader("cyborg_shader", "revrender/assets/core/default_lit_shader_deferred.vert", "revrender/assets/core/default_lit_shader_deferred.frag");
+    // Creating the cyborg
     _model_id = _resource_manager.load_model("revrender/assets/models/cyborg/cyborg.obj");
-
     Entity model_entity = _scene.create_entity("cyborg");
-    // Ensure the MeshComponent is explicitly attached
     auto& model = model_entity.addComponent<MeshComponent>(MeshComponent{._model_id=_model_id});
-    model._shader_id = _shader_id;
-
+    // Creating the flat plane
     uint32_t _flat_plane_id = _resource_manager.load_model("revrender/assets/models/ground_flat/ground.obj");
     Entity flat_plane = _scene.create_entity("flat_plane");
-    uint32_t _flat_shader_id = _resource_manager.load_shader("flat_plane_shader", "revrender/assets/core/default_lit_shader_deferred.vert", "revrender/assets/core/default_lit_shader_deferred.frag");
     auto& flat_plane_model = flat_plane.addComponent<MeshComponent>(MeshComponent{._model_id=_flat_plane_id});
-    flat_plane_model._shader_id = _flat_shader_id;
+
     auto& transform = flat_plane.getComponent<TransformComponent>();
     transform.setPosition(glm::vec3(0.0F, -5.0F, -2.0F));
     transform.setScale(glm::vec3(8.0F));
@@ -291,7 +283,7 @@ void SandboxLayer::onUpdate(float deltaTime){
 
         glDisable(GL_DEPTH_TEST);
         _lighting_timer.Begin();
-            _render_system.lightingPass(_resource_manager, _scene_data);
+            _render_system.lightingPass(_resource_manager, _scene_data, true);
         _lighting_timer.End();
         glEnable(GL_DEPTH_TEST);
 

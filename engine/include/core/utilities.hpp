@@ -4,15 +4,16 @@
 
 enum TextureSlots : uint32_t {
     // This is not global. This will be used per-model
-    REV_MATERIAL_DIFFUSE = 0,
-    REV_MATERIAL_SPECULAR = 1,
-    REV_MATERIAL_NORMAL = 2,
+    REV_MATERIAL_DIFFUSE   = 0,
+    REV_MATERIAL_ROUGHNESS = 1,
+    REV_MATERIAL_METALNESS = 2,
+    REV_MATERIAL_NORMAL    = 3,
 
     // This is global data
-    REV_SHADOWMAP_DIRECTIONAL = 3,
-    REV_SHADOWMAP_SPOTLIGHT = 4,
-    REV_SHADOWMAP_POINTLIGHT = 5,
-    REV_ENVIRONMENT_SKYBOX = 6,
+    REV_SHADOWMAP_DIRECTIONAL = 4,
+    REV_SHADOWMAP_SPOTLIGHT = 5,
+    REV_SHADOWMAP_POINTLIGHT = 6,
+    REV_ENVIRONMENT_SKYBOX = 7,
 };
 
 enum CursorInputMode : uint8_t{

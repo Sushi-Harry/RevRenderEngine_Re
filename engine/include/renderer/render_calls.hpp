@@ -74,6 +74,7 @@ struct RenderCall{
 
     bool _is_transparent = false;
     float _dist_to_cam = 0.0F;
+    float _is_dynamic = false;
 
     AABB _world_aabb;
 };

@@ -1,0 +1,363 @@
+#version 460 core
+
+out vec4 FragColor;
+in vec2 u_TexCoords;
+
+layout (binding = 0) uniform sampler2D gAlbedoSpec;
+layout (binding = 1) uniform sampler2D gNormal;
+layout (binding = 2) uniform sampler2D gPosition;
+
+const float PI = 3.14159265359;
+
+// 48+64 Bytes after 8 bytes of padding
+struct DirectionalLight{
+    // 16 Bytes
+    vec3 _direction;
+    bool _enabled;
+
+    // 16 Bytes
+    vec3 _color;
+    float _ambient;
+
+    // 64 Bytes
+    mat4 _light_space_matrix;
+
+    // 8 Bytes
+    float _specular;
+    float _diffuse;
+    // Another 8 bytes padded
+};
+
+// 64 Bytes (after 4 bytes of padding)
+// This gave me a LOT of problem.
+struct PointLight {
+    vec3  _position;   // offset 0
+    uint  _enabled;    // offset 12
+
+    vec3  _color;      // offset 16
+    float _ambient;    // offset 28
+
+    float _constant;   // offset 32
+    float _linear;     // offset 36
+    float _quadratic;  // offset 40
+    float _specular;   // offset 44
+
+    float _diffuse;    // offset 48
+    float _far_plane;  // offset 52
+
+    float _pad0;       // offset 56
+    float _pad1;       // offset 60
+};
+
+// 144 Bytes (after 8 bytes of padding)
+struct SpotLight{
+    // 16 Bytes
+    vec3 _position;
+    bool _enabled;
+
+    // 16 Bytes
+    vec3 _direction;
+    float _constant;
+
+    // 16 Bytes
+    vec3 _color;
+    float _linear;
+
+    // 64 Bytes
+    mat4 _light_space_matrix;
+
+    // 16 Bytes
+    float _quadratic;
+    float _ambient;
+    float _specular;
+    float _diffuse;
+
+    // 8 Bytes.
+    float _inner_cutoff;
+    float _outer_cutoff;
+
+    // Another padded 8 Bytes.
+};
+
+#define MAX_SPOT_LIGHTS 4
+#define MAX_POINT_LIGHTS 4
+
+layout(std140, binding=0) uniform CameraData {
+    mat4 u_View;
+    mat4 u_Projection;
+    mat4 u_ViewProjection;
+    vec3 u_ViewPosition;
+};
+
+layout(std140, binding=1) uniform LightData {
+    DirectionalLight u_DirectionalLight;
+    PointLight u_PointLights[MAX_POINT_LIGHTS];
+    SpotLight u_SpotLights[MAX_SPOT_LIGHTS];
+};
+
+uniform samplerCube u_Skybox;
+
+uniform sampler2DArray u_ShadowMaps_SpotLight;
+uniform samplerCubeArray u_ShadowMaps_PointLight;
+uniform sampler2D u_ShadowMap;
+
+const vec3 sampleOffsetDirections[20] = vec3[](
+    vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1),
+    vec3( 1,  1, -1), vec3( 1, -1, -1), vec3(-1, -1, -1), vec3(-1,  1, -1),
+    vec3( 1,  1,  0), vec3( 1, -1,  0), vec3(-1, -1,  0), vec3(-1,  1,  0),
+    vec3( 1,  0,  1), vec3(-1,  0,  1), vec3( 1,  0, -1), vec3(-1,  0, -1),
+    vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
+);
+
+// HELPER FUNCTIONS FOR PBR
+float DistributionGGX(vec3 N, vec3 H, float roughness){
+    float a = roughness * roughness, a2 = a * a;
+    float NdotH = max(dot(N, H), 0);
+    float d = NdotH * NdotH * (a2 - 1.0) + 1.0;
+    return a2 / (PI * d * d);
+}
+float GeometrySchlickGGX(float NdotX, float roughness){
+    float k = (roughness + 1.0) * (roughness + 1.0) / 8.0;
+    return NdotX / (NdotX * (1.0 - k) + k);
+}
+float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness){
+    return GeometrySchlickGGX(max(dot(N, V), 0.0), roughness)
+         * GeometrySchlickGGX(max(dot(N, L), 0.0), roughness);
+}
+vec3 fresnelSchlick(float cosTheta, vec3 F0){
+    return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+}
+vec3 evalPBR(vec3 N, vec3 V, vec3 L, vec3 albedo, float roughness, float metalness, vec3 radiance){
+    vec3 H = normalize(V + L);
+    vec3 F0 = mix(vec3(0.04), albedo, metalness);
+
+    float NDF = DistributionGGX(N, H, roughness);
+    float G   = GeometrySmith(N, V, L, roughness);
+    vec3  F   = fresnelSchlick(max(dot(H, V), 0.0), F0);
+
+    vec3 numerator = NDF * G * F;
+    float denominator = 4.0 * max(dot(N, V), 0.0) * max(dot(N, L), 0.0) + 0.0001;
+
+    vec3 specular = numerator / denominator;
+
+    vec3 kS = F;
+    vec3 kD = (vec3(1.0) - kS) * (1.0 - metalness);
+
+    float NdotL = max(dot(N, L), 0.0);
+    return (kD * albedo / PI + specular) * radiance * NdotL;
+}
+
+float computeCubeDepth(vec3 fragToLight, float nearPlane, float farPlane){
+    vec3 absVec = abs(fragToLight);
+    float localZ = max(absVec.x, max(absVec.y, absVec.z));
+    float a = farPlane / (farPlane - nearPlane);
+    float b = (farPlane * nearPlane) / (farPlane - nearPlane);
+    return a - (b / localZ);
+}
+
+float calc_shadows_directional(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal);
+float calc_shadows_spot(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal, int layerIndex);
+float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightIndex, vec3 viewPos, vec3 normal);
+
+vec3 calc_spot_light(SpotLight light, vec3 N, vec3 fragPos, vec3 V, vec3 albedo, float roughness, float metalness, int layerIndex);
+vec3 calc_directional_light(DirectionalLight light, vec3 N, vec3 fragPos, vec3 V, vec3 albedo, float roughness, float metalness);
+vec3 calc_point_light(PointLight light, int lightIndex, vec3 N, vec3 fragPos, vec3 V, vec3 albedo, float roughness, float metalness);
+
+vec3 calc_environment_reflection(samplerCube env_cmap, vec3 normal, vec3 fragpos, vec3 camerapos){
+    vec3 I = normalize(fragpos - camerapos);
+    vec3 R = reflect(I, normalize(normal));
+    vec3 reflectColor = texture(env_cmap, R).rgb;
+    return reflectColor;
+}
+
+void main() {
+
+    vec4 normalRough = texture(gNormal, u_TexCoords);
+    vec3 N = normalRough.rgb;
+
+    // if normal is empty, we are looking at the sky background
+    if (length(N) == 0.0) {
+        discard;
+    }
+    N = normalize(N);
+    float roughness = clamp(normalRough.a, 0.04, 1.0);
+
+    vec3 fragPos = texture(gPosition, u_TexCoords).rgb;
+
+    vec4 albedoMetal = texture(gAlbedoSpec, u_TexCoords);
+    vec3 albedo      = pow(albedoMetal.rgb, vec3(2.2)); // remove pow() if loaded as GL_SRGB_ALPHA
+    float metalness  = albedoMetal.a;
+
+    vec3 V = normalize(u_ViewPosition - fragPos);
+    vec3 result = vec3(0.0);
+
+    for (int i = 0; i < MAX_SPOT_LIGHTS; i++) {
+        if (u_SpotLights[i]._enabled) {
+            result += calc_spot_light(u_SpotLights[i], N, fragPos, V, albedo, roughness, metalness, i);
+        }
+    }
+
+    for (int i = 0; i < MAX_POINT_LIGHTS; i++) {
+        if (u_PointLights[i]._enabled != 0u) {
+            result += calc_point_light(u_PointLights[i], i, N, fragPos, V, albedo, roughness, metalness);
+        }
+    }
+
+    result += calc_directional_light(u_DirectionalLight, N, fragPos, V, albedo, roughness, metalness);
+    vec3 reflectionColor = calc_environment_reflection(u_Skybox, N, fragPos, u_ViewPosition);
+    vec3 F = fresnelSchlick(max(dot(N, V), 0.0), mix(vec3(0.04), albedo, metalness));
+    vec3 finalColor = result + reflectionColor * F * (1.0 - roughness) * 0.25;
+
+    // Tone mapping + gamma correction
+    finalColor = finalColor / (finalColor + vec3(1.0));
+    finalColor = pow(finalColor, vec3(1.0 / 2.2));
+
+    FragColor = vec4(finalColor, 1.0);
+}
+
+
+vec3 calc_point_light(PointLight light, int lightIndex, vec3 N, vec3 fragPos, vec3 V, vec3 albedo, float roughness, float metalness) {
+    if (light._enabled == 0u) {
+        return vec3(0.0);
+    }
+
+    vec3 L = normalize(light._position - fragPos);
+    float dist = length(light._position - fragPos);
+    float attenuation = 1.0 / (light._constant + light._linear * dist + light._quadratic * (dist * dist));
+    vec3 radiance = light._color * light._diffuse * attenuation;
+
+    vec3 ambient = light._color * light._ambient * albedo * attenuation;
+    float shadow = calc_shadows_point(fragPos, light._position, light._far_plane, lightIndex, u_ViewPosition, N);
+
+    return ambient + (1.0 - shadow) * evalPBR(N, V, L, albedo, roughness, metalness, radiance);
+}
+
+vec3 calc_spot_light(SpotLight light, vec3 N, vec3 fragPos, vec3 V, vec3 albedo, float roughness, float metalness, int layerIndex) {
+    if (!light._enabled) return vec3(0.0);
+
+    vec3 L = normalize(light._position - fragPos);
+    float theta = dot(L, normalize(-light._direction));
+    float epsilon = light._inner_cutoff - light._outer_cutoff;
+    float intensity = clamp((theta - light._outer_cutoff) / epsilon, 0.0, 1.0);
+
+    float dist = length(light._position - fragPos);
+    float attenuation = 1.0 / (light._constant + light._linear * dist + light._quadratic * dist * dist);
+    vec3 radiance = light._color * light._diffuse * intensity * attenuation;
+
+    vec3 ambient = light._color * light._ambient * albedo * attenuation;
+    vec4 fragPosLightSpace = light._light_space_matrix * vec4(fragPos, 1.0);
+    float shadow = calc_shadows_spot(L, fragPosLightSpace, N, layerIndex);
+
+    return ambient + (1.0 - shadow) * evalPBR(N, V, L, albedo, roughness, metalness, radiance);
+}
+
+vec3 calc_directional_light(DirectionalLight light, vec3 N, vec3 fragPos, vec3 V, vec3 albedo, float roughness, float metalness) {
+    if (!light._enabled) return vec3(0.0);
+
+    vec3 L = normalize(-light._direction);
+    vec3 radiance = light._color * light._diffuse;
+
+    vec3 ambient = light._color * light._ambient * albedo;
+    float shadow = calc_shadows_directional(L, light._light_space_matrix * vec4(fragPos, 1.0), N);
+
+    return ambient + (1.0 - shadow) * evalPBR(N, V, L, albedo, roughness, metalness, radiance);
+}
+
+float calc_shadows_directional(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal) {
+    vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
+    projCoords = projCoords * 0.5 + 0.5;
+    if(projCoords.z > 1.0) return 0.0;
+
+    float currentDepth = projCoords.z;
+    float bias = max(0.05 * (1.0 - dot(normal, lightDir)), 0.005);
+    float shadow = 0.0;
+    vec2 texelSize = 1.0 / textureSize(u_ShadowMap, 0);
+
+    for(int x = -1; x <= 1; ++x) {
+        for(int y = -1; y <= 1; ++y) {
+            float pcfDepth = texture(u_ShadowMap, projCoords.xy + vec2(x, y) * texelSize).r;
+            shadow += currentDepth - bias > pcfDepth  ? 1.0 : 0.0;
+        }
+    }
+    shadow /= 9.0;
+
+    return shadow;
+}
+
+float calc_shadows_spot(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal, int layerIndex) {
+    vec3 projCoords = fragPosLightSpace.xyz / fragPosLightSpace.w;
+    projCoords = projCoords * 0.5 + 0.5;
+    if(projCoords.z > 1.0) return 0.0;
+
+    float currentDepth = projCoords.z;
+    float bias = max(0.05 * (1.0 - dot(normal, lightDir)), 0.001);
+    float shadow = 0.0;
+
+    vec2 texelSize = 1.0 / vec2(textureSize(u_ShadowMaps_SpotLight, 0).xy);
+
+    for(int x = -1; x <= 1; ++x) {
+        for(int y = -1; y <= 1; ++y) {
+            vec3 uvLayer = vec3(projCoords.xy + vec2(x, y) * texelSize, float(layerIndex));
+            float pcfDepth = texture(u_ShadowMaps_SpotLight, uvLayer).r;
+            shadow += (currentDepth - bias > pcfDepth) ? 1.0 : 0.0;
+        }
+    }
+    shadow /= 9.0;
+
+    return shadow;
+}
+
+float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightIndex, vec3 viewPos, vec3 normal) {
+    vec3 fragToLight = fragPos - lightPos;
+    float nearPlane = 0.5;
+
+    vec3 absVec = abs(fragToLight);
+    float localZ = max(absVec.x, max(absVec.y, absVec.z));
+    if (localZ <= nearPlane || localZ >= farPlane) {
+        return 0.0;
+    }
+
+    // Negative when surface faces the light (normal is perpendicular to plane)
+    float planeDist = dot(normal, fragToLight);
+    if (planeDist >= 0.0) {
+        return 0.0;
+    }
+
+    float currentDepth = computeCubeDepth(fragToLight, nearPlane, farPlane);
+    float nDotL = clamp(-planeDist / length(fragToLight), 0.0, 1.0);
+    float bias = max(0.001 * (1.0 - nDotL), 0.0003);
+
+    // Center sample
+    float centerDepth = texture(u_ShadowMaps_PointLight, vec4(fragToLight, float(lightIndex))).r;
+    float shadow = (currentDepth - bias > centerDepth) ? 1.0 : 0.0;
+
+    float diskRadius = length(fragToLight) * 0.01;
+    int samples = 20;
+    for (int i = 0; i < samples; ++i) {
+        vec3 sampleDir = fragToLight + sampleOffsetDirections[i] * diskRadius;
+        float denom = dot(normal, sampleDir);
+
+        float sampleDepth = currentDepth;
+        if (denom < -0.001) {
+            float t = clamp(planeDist / denom, 0.5, 1.5);
+            vec3 hitPos = sampleDir * t;
+            vec3 absHit = abs(hitPos);
+            float hitZ = max(absHit.x, max(absHit.y, absHit.z));
+            if (hitZ <= nearPlane || hitZ >= farPlane) {
+                continue;
+            }
+            sampleDepth = computeCubeDepth(hitPos, nearPlane, farPlane);
+        }
+
+        float closestDepth = texture(
+            u_ShadowMaps_PointLight,
+            vec4(sampleDir, float(lightIndex))
+        ).r;
+
+        if (sampleDepth - bias > closestDepth) {
+            shadow += 1.0;
+        }
+    }
+
+    return shadow / float(samples + 1);
+}

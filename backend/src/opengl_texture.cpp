@@ -51,8 +51,15 @@ opengl_texture_2d::opengl_texture_2d(REV_TEXTURE_TYPE type){
             glTextureSubImage2D(_texture_id, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, whitePixel);
             break;
         }
-        case REV_TEXTURE_TYPE::REV_SPECULAR:{
-            unsigned char black[] = {0, 0, 0, 0 };
+        case REV_TEXTURE_TYPE::REV_ROUGHNESS: {
+           // 0.5 roughness (neutral mid-gray)
+            unsigned char gray[] = { 128, 128, 128, 255 };
+            glTextureSubImage2D(_texture_id, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, gray);
+            break;
+        }
+        case REV_TEXTURE_TYPE::REV_METALNESS: {
+            // 0.0 metalness (non-metal by default)
+            unsigned char black[] = { 0, 0, 0, 255 };
             glTextureSubImage2D(_texture_id, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, black);
             break;
         }
@@ -80,8 +87,11 @@ opengl_texture_2d::opengl_texture_2d(const std::string& path) : _path(path){
         _width = width;
         _height = height;
 
-        GLenum int_format, data_format;
-        if(nrChannels == 3){
+        GLenum int_format = GL_RGBA8, data_format = GL_RGBA;
+        if(nrChannels == 1){
+            int_format = GL_R8;
+            data_format = GL_RED;
+        }else if(nrChannels == 3){
             int_format = GL_RGB8;
             data_format = GL_RGB;
         }else if(nrChannels == 4){
@@ -100,7 +110,7 @@ opengl_texture_2d::opengl_texture_2d(const std::string& path) : _path(path){
         glTextureParameteri(_texture_id, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTextureParameteri(_texture_id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-        if(_internal_format == GL_RGB8)
+        if(_internal_format == GL_RGB8 || _internal_format == GL_R8)
             glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         else if(_internal_format == GL_RGBA8)
             glPixelStorei(GL_UNPACK_ALIGNMENT, 4);

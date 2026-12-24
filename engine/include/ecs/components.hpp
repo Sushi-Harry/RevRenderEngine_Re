@@ -15,7 +15,8 @@
 
 enum class REV_TEXTURE_TYPE : uint8_t{
     REV_DIFFUSE,
-    REV_SPECULAR,
+    REV_ROUGHNESS,
+    REV_METALNESS,
     REV_NORMAL,
     REV_NONE
 };

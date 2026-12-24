@@ -178,22 +178,23 @@ void RenderSystem::geometryPass(ResourceManager& res_mgr){
     auto gbuffer = res_mgr.get_shader("geometry_buffer");
     gbuffer->bindShader();
 
-        uint32_t current_material_id = std::numeric_limits<uint32_t>::max();
-        // Here, I'm just populating the gbuffer shader with required data
-        for(const auto& call : _render_queue) {
-            if(call._material_id != current_material_id) {
-                const Material& mat = res_mgr.get_material(call._material_id);
-                mat.Apply(res_mgr, gbuffer);
-                current_material_id = call._material_id;
-            }
-            gbuffer->setMat4("u_ModelMatrix", call._model_matrix);
-            gbuffer->setInt("u_EntityID", static_cast<int>(call._entity_id));
-
-            DrawCommands::DrawIndexed(call._vao, call._idx_count);
+    uint32_t current_material_id = std::numeric_limits<uint32_t>::max();
+    // Here, I'm just populating the gbuffer shader with required data
+    for(const auto& call : _render_queue) {
+        if(call._material_id != current_material_id) {
+            const Material& mat = res_mgr.get_material(call._material_id);
+            mat.Apply(res_mgr, gbuffer);
+            current_material_id = call._material_id;
         }
+        gbuffer->setMat4("u_ModelMatrix", call._model_matrix);
+        gbuffer->setInt("u_EntityID", static_cast<int>(call._entity_id));
+        gbuffer->setInt("u_IsDynamic", call._is_dynamic);
+
+        DrawCommands::DrawIndexed(call._vao, call._idx_count);
+    }
 }
 
-void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene_data){
+void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene_data, bool use_pbr){
     // This is for the directional light.
     LightBufferData lightData{};
     lightData._directional_light._direction = scene_data._directional_light._direction;
@@ -249,7 +250,7 @@ void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene
     _lights_ubo->setData(&lightData, sizeof(LightBufferData));
 
     // Binding the deferred lighting shader here
-    auto dShader = res_mgr.get_shader("default_shader_deferred");
+    auto dShader = use_pbr ? res_mgr.get_shader("default_shader_deferred_cook_torrance"): res_mgr.get_shader("default_shader_deferred");
     dShader->bindShader();
         // Binding the global lighting related data
         if(scene_data._directional_shadow_map_id){
