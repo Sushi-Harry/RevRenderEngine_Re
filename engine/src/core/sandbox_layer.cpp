@@ -203,8 +203,9 @@ void SandboxLayer::onUpdate(float deltaTime){
     // ||===`
     // ||
     // || ASS  for VOXELIZATION
-    if(_render_system.IsDirtyForVoxelization()){
+    if(_render_system.CheckStaticSceneDirty()){
         _render_system.voxelizeStaticScene(_resource_manager, _viewport_size.x, _viewport_size.y);
+        _render_system.compactVoxels(_resource_manager);
         _render_system.SetVoxelizationNotDirty();
     }
 

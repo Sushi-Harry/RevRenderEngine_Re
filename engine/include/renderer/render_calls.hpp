@@ -47,6 +47,10 @@ public:
         _render_api->bindTexture(_id, slot);
     }
 
+    static uint32_t createTexture3D(uint32_t resolution){
+        return _render_api->createTexture3D(resolution);
+    }
+
     static void draw_full_screen_quad(){
         _render_api->draw_full_screen_quad();
     }
@@ -69,6 +73,10 @@ public:
 
     static void endVoxelizationPass(uint32_t window_width, uint32_t window_height){
         _render_api->endVoxelizationPass(window_width, window_height);
+    }
+
+    static void dispatchCompute(uint32_t groups_x, uint32_t groups_y, uint32_t groups_z){
+        _render_api->dispatchCompute(groups_x, groups_y, groups_z);
     }
 
 private:

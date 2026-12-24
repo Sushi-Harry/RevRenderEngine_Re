@@ -7,6 +7,7 @@
 #include "renderer/renderables.hpp"
 #include "renderer/renderer.hpp"
 #include "renderer/skybox.hpp"
+#include "renderer/ssbo.hpp"
 #include "renderer/uniform_buffer.hpp"
 
 struct CullStats{
@@ -26,6 +27,7 @@ public:
     void particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems);
     // Voxeliztion pass(es) / optionally plural cause I'm only adding it for static geometry right now
     void voxelizeStaticScene(ResourceManager& res_mgr, int _viewportx, int viewporty);
+    void compactVoxels(ResourceManager& res_mgr);
 
     void Submit(const RenderCall& _render_packet, ResourceManager& res_mgr);
     void ShadowMappingRenderPass(ResourceManager& res_mgr, const glm::mat4& light_space_matrix);
@@ -41,14 +43,19 @@ public:
     bool IsDirtyForVoxelization() const { return _voxelConfig._dirty; }
     void SetVoxelizationDirty() { _voxelConfig._dirty = true; }
     void SetVoxelizationNotDirty() { _voxelConfig._dirty = false; }
+    bool CheckStaticSceneDirty();
 
     struct VXGISettings{
         int _resolution = 128;
         glm::vec3 _gridMin = glm::vec3(-10.0F);
         glm::vec3 _gridMax = glm::vec3(10.0F);
         uint32_t _texture3D = 0;
+        uint32_t _occupiedCount = 0;
+        size_t _lastStaticHash = 0;
         // A flag for when the scene's static geometry moves
         bool _dirty = true;
+        std::shared_ptr<ShaderStorageBuffer> _voxel_ssbo;
+        std::shared_ptr<ShaderStorageBuffer> _voxel_counter_ssbo;
     };
     VXGISettings _voxelConfig;
 private:

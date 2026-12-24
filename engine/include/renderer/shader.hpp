@@ -31,7 +31,7 @@ public:
     virtual std::string getName() const = 0;
 
     static std::shared_ptr<Shader> Create(const std::string& name, const std::string& v_path, const std::string& f_path, const std::string& g_path = "");
-
+    static std::shared_ptr<Shader> CreateComputeShader(const std::string& name, const std::string& c_path);
     uint32_t _id;
 protected:
     std::string _name;

@@ -6,11 +6,44 @@
 #include "renderer/render_calls.hpp"
 #include "renderer/material.hpp"
 #include "renderer/culling.hpp"
+#include "renderer/ssbo.hpp"
+#include <cstring>
+
+#define CHECK_GL(msg) { \
+    GLenum err; \
+    while ((err = glGetError()) != GL_NO_ERROR) \
+        std::cout << "[GL ERROR] " << msg << " -> 0x" << std::hex << err << std::dec << "\n"; \
+}
+
+// For these 2 function, all credit goes to gemini. I could never think of such a random hash function
+static void hashCombine(size_t& seed, size_t value) {
+    seed ^= value + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
+}
+
+static void hashFloat(size_t& seed, float f) {
+    uint32_t bits;
+    std::memcpy(&bits, &f, sizeof(bits));
+    hashCombine(seed, std::hash<uint32_t>{}(bits));
+}
 
 void RenderSystem::Init(){
     _camera_ubo = UniformBuffer::Create(sizeof(CameraBufferData), 0);
     _lights_ubo = UniformBuffer::Create(sizeof(LightBufferData), 1);
     _particle_renderer = ParticleRenderer::Create(1000);
+
+    // Voxelization setup
+    // 256000 voxels (~8MB)
+    struct PackedVoxel{
+        glm::ivec4 coord;
+        glm::vec4 albedo;
+    };
+    _voxelConfig._texture3D = GeneralRenderCalls::createTexture3D(_voxelConfig._resolution);
+
+    constexpr uint32_t MAX_VOXELS = 262144;
+    _voxelConfig._voxel_ssbo = ShaderStorageBuffer::Create(MAX_VOXELS * sizeof(PackedVoxel));
+
+    uint32_t zero = 0;
+    _voxelConfig._voxel_counter_ssbo = ShaderStorageBuffer::Create(sizeof(uint32_t), &zero);
 }
 
 void RenderSystem::BeginFrame(const Camera3D& cam){
@@ -304,13 +337,17 @@ void RenderSystem::voxelizeStaticScene(ResourceManager &res_mgr, int _viewportx,
     auto _voxelShader = res_mgr.get_shader("voxelization_shader");
     // glClearTexImage(_voxelTexture3D, 0, GL_RGBA, GL_FLOAT, nullptr);
     GeneralRenderCalls::clearImage3D(_voxelConfig._texture3D);
+    CHECK_GL("clearImage3D");
     GeneralRenderCalls::beginVoxelizationPass(_voxelConfig._resolution);
+    CHECK_GL("beginVoxelizationPass");
     _voxelShader->bindShader();
+    CHECK_GL("voxelShader->bind");
     _voxelShader->setVec3("u_GridMin", _voxelConfig._gridMin);
     _voxelShader->setVec3("u_GridMax", _voxelConfig._gridMax);
     _voxelShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
 
     GeneralRenderCalls::bindImageTexture(0, _voxelConfig._texture3D, ImageAccess::REV_WRITE_ONLY);
+    CHECK_GL("bindImageTexture write");
 
     for(const auto& call : _render_queue){
         if(call._is_dynamic) continue;
@@ -319,8 +356,70 @@ void RenderSystem::voxelizeStaticScene(ResourceManager &res_mgr, int _viewportx,
         mat.Apply(res_mgr, _voxelShader);
 
         DrawCommands::DrawIndexed(call._vao, call._idx_count);
+        CHECK_GL("DrawIndexed voxel");
     }
     GeneralRenderCalls::endVoxelizationPass(_viewportx, _viewporty);
+}
+
+void RenderSystem::compactVoxels(ResourceManager &res_mgr){
+    auto compactShader = res_mgr.get_shader("voxel_compact_shader");
+
+    // Reset the occupied count to 0
+    uint32_t zero = 0;
+    _voxelConfig._voxel_counter_ssbo->setData(&zero, sizeof(uint32_t));
+
+    // bind the shader and set uniforms
+    compactShader->bindShader();
+    CHECK_GL("compactShader->bind");
+    compactShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
+
+    // Binding the 3d voxel grid (read only) and the SSBOs
+    GeneralRenderCalls::bindImageTexture(0, _voxelConfig._texture3D, ImageAccess::REV_READ_ONLY);
+    CHECK_GL("bindImageTexture read");
+    _voxelConfig._voxel_ssbo->bind(1);
+    _voxelConfig._voxel_counter_ssbo->bind(2);
+
+    // Dispatch (ceil(resolution / 8) per axis) + barrier
+    uint32_t groups = (_voxelConfig._resolution + 7) / 8;
+    GeneralRenderCalls::dispatchCompute(groups, groups, groups);
+    CHECK_GL("dispatchCompute");
+    // debug
+    uint32_t occupiedCnt = 0;
+    _voxelConfig._voxel_counter_ssbo->getData(&occupiedCnt, sizeof(uint32_t));
+    std::cout << "[VXGI] Occupied voxels: " << occupiedCnt << "\n";
+}
+
+bool RenderSystem::CheckStaticSceneDirty(){
+    size_t currentHash = 0;
+    for(const auto& call : _render_queue){
+        if(call._is_dynamic || call._is_transparent) continue;
+        hashCombine(currentHash, static_cast<uint32_t>(call._entity_id));
+        hashCombine(currentHash, call._material_id);
+
+        // Full model matrix (catches translation, rotation, and scale)
+        const float* m = &call._model_matrix[0][0];
+        for (int i = 0; i < 16; ++i) {
+            hashFloat(currentHash, m[i]);
+        }
+    }
+
+    // Also include voxel grid settings so resizing/moving the grid triggers a rebuild
+    hashFloat(currentHash, _voxelConfig._gridMin.x);
+    hashFloat(currentHash, _voxelConfig._gridMin.y);
+    hashFloat(currentHash, _voxelConfig._gridMin.z);
+    hashFloat(currentHash, _voxelConfig._gridMax.x);
+    hashFloat(currentHash, _voxelConfig._gridMax.y);
+    hashFloat(currentHash, _voxelConfig._gridMax.z);
+    hashCombine(currentHash, static_cast<size_t>(_voxelConfig._resolution));
+
+    if (currentHash != _voxelConfig._lastStaticHash) {
+        std::cout << "[VXGI] Dirty! old=" << _voxelConfig._lastStaticHash
+                << " new=" << currentHash << "\n";
+        _voxelConfig._lastStaticHash = currentHash;
+        _voxelConfig._dirty = true;
+    }
+
+    return _voxelConfig._dirty;
 }
 
 glm::mat4 RenderSystem::CalculateLightSpaceMatrix(const DirectionalLightComponent& dirLight, const Camera3D& cam){

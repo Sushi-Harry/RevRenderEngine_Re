@@ -120,3 +120,26 @@ void opengl_renderer::endVoxelizationPass(uint32_t window_width, uint32_t window
     glEnable(GL_CULL_FACE);
     glViewport(0, 0, window_width, window_height);
 }
+
+void opengl_renderer::dispatchCompute(uint32_t groups_x, uint32_t groups_y, uint32_t groups_z) {
+    glDispatchCompute(groups_x, groups_y, groups_z);
+    glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
+}
+
+uint32_t opengl_renderer::createTexture3D(uint32_t resolution){
+    uint32_t texID = 0;
+    glGenTextures(1, &texID);
+    glBindTexture(GL_TEXTURE_3D, texID);
+
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    // 1 mip level for now (increase when you add mipmap cone tracing)
+    glTexStorage3D(GL_TEXTURE_3D, 1, GL_RGBA8, resolution, resolution, resolution);
+
+    glBindTexture(GL_TEXTURE_3D, 0);
+    return texID;
+}

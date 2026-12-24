@@ -21,6 +21,9 @@ public:
     virtual void bindImageTexture(uint32_t unit, uint32_t texture_id, int access) = 0;
     virtual void beginVoxelizationPass(uint32_t resolution) = 0;
     virtual void endVoxelizationPass(uint32_t window_width, uint32_t window_height) = 0;
+    virtual uint32_t createTexture3D(uint32_t resolution) = 0;
+
+    virtual void dispatchCompute(uint32_t groups_x, uint32_t groups_y, uint32_t groups_z) = 0;
 
     virtual void drawElements(const std::shared_ptr<VertexArray>& vert_array, uint32_t idx_cnt = 0) = 0;
     virtual void drawLines(const std::shared_ptr<VertexArray>& vert_array, uint32_t vert_cnt) = 0;

@@ -16,4 +16,5 @@ void main(){
     v_WorldPos = worldpos.xyz;
     v_WorldNormal = mat3(transpose(inverse(u_Model))) * aNormal;
     v_TexCoords   = aTexCoords;
+    gl_Position = worldpos;
 }

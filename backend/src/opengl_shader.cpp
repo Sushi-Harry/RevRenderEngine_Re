@@ -4,6 +4,43 @@ std::shared_ptr<Shader> Shader::Create(const std::string &name, const std::strin
     return std::make_shared<opengl_shader>(name, v_path, f_path, g_path);
 }
 
+std::shared_ptr<Shader> Shader::CreateComputeShader(const std::string &name, const std::string &c_path){
+    return std::make_shared<opengl_shader>(name, c_path);
+}
+
+opengl_shader::opengl_shader(const std::string& name, const std::string& c_path){
+    _name = name;
+
+    std::string comp_code;
+    std::ifstream cShaderFile;
+
+    cShaderFile.exceptions(std::ifstream::failbit | std::ifstream::badbit);
+
+    try{
+        cShaderFile.open(c_path);
+        std::stringstream cStream;
+        cStream << cShaderFile.rdbuf();
+        cShaderFile.close();
+        comp_code = cStream.str();
+    }catch (std::ifstream::failure& e) {
+        std::cout << "ERROR::SHADER_LOADING::CANNOT_READ_FILE\n";
+    }
+
+    const char* cc_comp = comp_code.c_str();
+    unsigned int comp = glCreateShader(GL_COMPUTE_SHADER);
+    glShaderSource(comp, 1, &cc_comp, nullptr);
+    glCompileShader(comp);
+    opengl_shader::checkCompilationErrors(comp, "COMPUTE");
+
+    _id = glCreateProgram();
+    glAttachShader(_id, comp);
+    glLinkProgram(_id);
+
+    opengl_shader::checkCompilationErrors(_id, "PROGRAM");
+
+    glDeleteShader(comp);
+}
+
 opengl_shader::opengl_shader(const std::string &name, const std::string &v_path, const std::string &f_path, const std::string& g_path) {
     _name = name;
 

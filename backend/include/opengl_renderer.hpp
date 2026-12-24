@@ -17,6 +17,9 @@ public:
     void bindImageTexture(uint32_t unit, uint32_t texture_id, int access) override;
     void beginVoxelizationPass(uint32_t resolution) override;
     void endVoxelizationPass(uint32_t window_width, uint32_t window_height) override;
+    uint32_t createTexture3D(uint32_t resolution) override;
+
+    void dispatchCompute(uint32_t groups_x, uint32_t groups_y, uint32_t groups_z) override;
 
     void drawElements(const std::shared_ptr<VertexArray>& vert_array, uint32_t idx_cnt = 0) override;
     void drawLines(const std::shared_ptr<VertexArray>& vert_array, uint32_t vert_cnt) override;

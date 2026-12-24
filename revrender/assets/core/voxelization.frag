@@ -37,5 +37,6 @@ void main(){
     ? texture(u_Material._texture_diffuse, g_TexCoords).rgb
     : u_Material._base_color;
 
-    imageStore(u_VoxelGrid, voxelCoord, vec4(albedo, 1.0));
+    // imageStore(u_VoxelGrid, voxelCoord, vec4(albedo, 1.0));
+    imageStore(u_VoxelGrid, voxelCoord, vec4(1.0, 0.0, 0.0, 1.0));
 }
