@@ -197,3 +197,8 @@ So next step is to try to reuse the shadow map shader for the point lights too.
 Alright so after a long break I've decided that I'm just gonna go all in on optimization for a couple of sessions.
 This is harder than I thought. I've modified the shaders multiple times but I can't figure out why it's so damn expensive to use a single point light.
 Still hovering at __9-10 ms__ per frame for just the point light. Fixed some issues with the point light shadows too.
+
+### 24 December 2026 [1:15 P.M.]
+May the christmas jingles bless everyone's ears today for I wish you a merry christmas if you're reading this. Thanks for going through my work.
+
+That aside, I've been gone for about 3 days cause I've been studying up a little bit on Compute Shaders and how they work. Really just the basics. And I went through a research paper titled __Including reflections in real-time voxel-based global illumination__. Absolutely awesome to go through even though I didn't really understand everything. I still like to think I get the gist of it. Which is why I'm gonna create a new branch of this project that implements reflections using what that paper accomplishes.
