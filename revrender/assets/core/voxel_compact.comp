@@ -1,0 +1,40 @@
+#version 460 core
+
+layout (local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
+layout (rgba8, binding = 0) readonly uniform image3D u_VoxelGrid;
+
+struct PackedVoxel{
+    // x, y, z are voxel coords and the extra w is for padding for std430 alighment
+    ivec4 coord;
+    // r,g,b are for albedo, a is 1.0 for occupied and 0.0 for unoccupied
+    vec4 albedo;
+};
+
+layout (std430, binding=1) buffer VoxelSSBO{
+    PackedVoxel voxels[];
+};
+layout (std430, binding=2) buffer CounterSSBO{
+    uint u_VoxelCount;
+};
+
+uniform int u_VoxelResolution;
+
+void main(){
+    ivec3 coord = ivec3(gl_GlobalInvocationID.xyz);
+    // Guard against threads outside the grid (if resolution isn't divisible by 8)
+    if (any(greaterThanEqual(coord, ivec3(u_VoxelResolution)))) {
+        return;
+    }
+
+    vec4 voxel = imageLoad(u_VoxelGrid, coord);
+
+    // skipping the empty ones
+    if(voxel.a <= 0.0){
+        return;
+    }
+
+    // reserving a unique slot in 1D ssbo and writing the data
+    uint idx = atomicAdd(u_VoxelCount, 1);
+    voxels[idx].coord  = ivec4(coord, 0);
+    voxels[idx].albedo = voxel;
+}
