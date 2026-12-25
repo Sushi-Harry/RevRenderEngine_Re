@@ -32,9 +32,12 @@ public:
     virtual void setDepthTest(bool enabled) = 0;
     virtual void blitDepthBuffer(uint32_t src_fbo_id, uint32_t dst_fbo_id, uint32_t width, uint32_t height) = 0;
 
+    virtual void generateMipmaps3D(uint32_t tex_id) = 0;
+
     virtual void setLineWidth(float width) = 0;
 
     virtual void bindTexture(uint32_t _id, uint32_t slot) = 0;
+    virtual void deleteTexture3D(uint32_t id) = 0;
 
     virtual void draw_full_screen_quad() = 0;
 

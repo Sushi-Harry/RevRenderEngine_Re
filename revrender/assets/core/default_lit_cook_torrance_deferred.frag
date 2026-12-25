@@ -100,6 +100,11 @@ uniform samplerCube u_Skybox;
 uniform sampler2DArray u_ShadowMaps_SpotLight;
 uniform samplerCubeArray u_ShadowMaps_PointLight;
 uniform sampler2D u_ShadowMap;
+uniform sampler3D u_RadianceGrid;
+uniform vec3 u_GridMin;
+uniform vec3 u_GridMax;
+uniform int u_VoxelResolution;
+uniform float u_GIIntensity;
 
 const vec3 sampleOffsetDirections[20] = vec3[](
     vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1),
@@ -145,6 +150,82 @@ vec3 evalPBR(vec3 N, vec3 V, vec3 L, vec3 albedo, float roughness, float metalne
 
     float NdotL = max(dot(N, L), 0.0);
     return (kD * albedo / PI + specular) * radiance * NdotL;
+}
+
+vec3 worldToVoxelUVW(vec3 worldPos){
+    return (worldPos - u_GridMin) / (u_GridMax - u_GridMin);
+}
+
+vec4 traceCone(vec3 origin, vec3 dir, float aperture, float maxDist){
+    vec3 gridSize  = u_GridMax - u_GridMin;
+    float maxAxis  = max(gridSize.x, max(gridSize.y, gridSize.z));
+    float voxelSize = maxAxis / float(u_VoxelResolution);
+
+    // color and alpha value accumulation
+    vec3 accColor = vec3(0.0);
+    float accAlpha = 0.0;
+    // Start offset to avoid self occlusion against the current voxel
+    float dist = voxelSize * 1.5;
+
+    while(dist < maxDist && accAlpha < 0.99){
+        float diameter = max(voxelSize, 2.0 * dist * aperture);
+        float mipLevel = clamp(log2(diameter / voxelSize), 0.0, log2(float(u_VoxelResolution)));
+
+        vec3 samplePos = origin + dir * dist;
+        vec3 uvw = worldToVoxelUVW(samplePos);
+
+        if (any(lessThan(uvw, vec3(0.0))) || any(greaterThan(uvw, vec3(1.0)))) {
+            break;
+        }
+
+        vec4 sampled = textureLod(u_RadianceGrid, uvw, mipLevel);
+
+        // Front-to-back alpha compositing
+        float weight = (1.0 - accAlpha);
+        accColor += weight * sampled.rgb;
+        accAlpha += weight * sampled.a;
+
+        dist += diameter * 0.5;
+    }
+
+    return vec4(accColor, accAlpha);
+}
+
+vec3 calcIndirectDiffuse(vec3 fragPos, vec3 N, vec3 albedo){
+    // Build orthonormal basis around N
+    // Man I studied this in college in a course called MFAIDS (Mathematical Foundation for AI and DS). Such a bullshit course istg
+    vec3 up = abs(N.y) < 0.999 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 tangent   = normalize(cross(up, N));
+    vec3 bitangent = cross(N, tangent);
+
+    // 5-cone hemisphere (1 straight up + 4 angled at 60°)
+    const vec3 dirs[5] = vec3[](
+        vec3( 0.0,   0.0,   1.0),
+        vec3( 0.866, 0.0,   0.5),
+        vec3(-0.866, 0.0,   0.5),
+        vec3( 0.0,   0.866, 0.5),
+        vec3( 0.0,  -0.866, 0.5)
+    );
+    const float weights[5] = float[](0.28, 0.18, 0.18, 0.18, 0.18);
+
+    float maxDist = length(u_GridMax - u_GridMin) * 0.5;
+    float aperture = 0.57735; // tan(30 deg) for ~60-degree cones
+
+    vec3 gridSize = u_GridMax - u_GridMin;
+    float voxelSize = max(gridSize.x, max(gridSize.y, gridSize.z)) / float(u_VoxelResolution);
+    vec3 origin = fragPos + N * voxelSize * 1.5;
+
+    vec3 indirect = vec3(0.0);
+    for(int i = 0; i < 5; i++){
+        vec3 worldDir = normalize(
+            tangent * dirs[i].x
+            + bitangent * dirs[i].y
+            + N * dirs[i].z
+        );
+        indirect += weights[i] * traceCone(origin, worldDir, aperture, maxDist).rgb;
+    }
+
+    return indirect * albedo;
 }
 
 float computeCubeDepth(vec3 fragToLight, float nearPlane, float farPlane){
@@ -206,8 +287,9 @@ void main() {
     result += calc_directional_light(u_DirectionalLight, N, fragPos, V, albedo, roughness, metalness);
     vec3 reflectionColor = calc_environment_reflection(u_Skybox, N, fragPos, u_ViewPosition);
     vec3 F = fresnelSchlick(max(dot(N, V), 0.0), mix(vec3(0.04), albedo, metalness));
-    vec3 finalColor = result + reflectionColor * F * (1.0 - roughness) * 0.25;
-
+    vec3 indirectDiffuse = calcIndirectDiffuse(fragPos, N, albedo);
+    vec3 finalColor = result + indirectDiffuse * u_GIIntensity + reflectionColor * F * (1.0 - roughness) * 0.25;
+    // vec3 finalColor = indirectDiffuse * 5.0;
     // Tone mapping + gamma correction
     finalColor = finalColor / (finalColor + vec3(1.0));
     finalColor = pow(finalColor, vec3(1.0 / 2.2));

@@ -149,8 +149,8 @@ uint32_t opengl_renderer::createTexture3D(uint32_t resolution){
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
-    // 1 mip level for now (increase when you add mipmap cone tracing)
-    glTexStorage3D(GL_TEXTURE_3D, 1, GL_RGBA8, resolution, resolution, resolution);
+    int mipLevels = 1 + static_cast<int>(std::floor(std::log2(static_cast<double>(resolution))));
+    glTexStorage3D(GL_TEXTURE_3D, mipLevels, GL_RGBA8, resolution, resolution, resolution);
 
     glBindTexture(GL_TEXTURE_3D, 0);
     return texID;
@@ -189,4 +189,16 @@ void opengl_renderer::blitDepthBuffer(uint32_t src_fbo_id, uint32_t dst_fbo_id, 
     );
     // Keep dst bound as the active draw framebuffer (or leave as-is if already bound)
     glBindFramebuffer(GL_FRAMEBUFFER, dst_fbo_id);
+}
+
+void opengl_renderer::generateMipmaps3D(uint32_t tex_id){
+    glBindTexture(GL_TEXTURE_3D, tex_id);
+    glGenerateMipmap(GL_TEXTURE_3D);
+    glBindTexture(GL_TEXTURE_3D, 0);
+
+    glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+}
+
+void opengl_renderer::deleteTexture3D(uint32_t id){
+    glDeleteTextures(1, &id);
 }

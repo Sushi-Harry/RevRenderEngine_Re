@@ -450,6 +450,34 @@ void SandboxLayer::onRenderGUI() {
     // /_______/ IGHTING
     ImGui::Begin("Lighting Settings");
         ImGui::Checkbox("Use PBR (Cook-Torrance)", &_use_pbr_lighting);
+        ImGui::SeparatorText("VXGI Settings");
+        auto& vxgi = _render_system._voxelConfig;
+        ImGui::SliderFloat("VXGI Indirect Lighting Intensity", &vxgi._GIIntensity, 0.0f, 5.0F);
+        ImGui::Separator();
+        ImGui::Text("Grid Bounds");
+        if (ImGui::DragFloat3("Grid Min", glm::value_ptr(vxgi._gridMin), 0.5f)) {
+            vxgi._dirty = true;
+        }
+        if (ImGui::DragFloat3("Grid Max", glm::value_ptr(vxgi._gridMax), 0.5f)) {
+            vxgi._dirty = true;
+        }
+
+        ImGui::Separator();
+        const int resolutions[] = { 32, 64, 128, 256 };
+        const char* resLabels[] = { "32", "64", "128", "256" };
+        int currentIdx = 1; // default 64
+        for (int i = 0; i < 4; ++i) {
+            if (vxgi._resolution == resolutions[i]) currentIdx = i;
+        }
+        if (ImGui::Combo("Resolution", &currentIdx, resLabels, IM_ARRAYSIZE(resLabels))) {
+            _render_system.resizeVoxelGrid(resolutions[currentIdx]);
+        }
+
+        ImGui::Separator();
+        ImGui::Text("Occupied Voxels: %u", vxgi._occupiedCount);
+        if (ImGui::Button("Force Re-Voxelize")) {
+            vxgi._dirty = true;
+        }
         ImGui::Separator();
         if (ImGui::Button("Toggle Directional Light")) {
             auto view = _scene.get_registry().view<DirectionalLightComponent>();

@@ -33,6 +33,7 @@ public:
     // Light Injection
     void uploadLightsUBO(const SceneData& scene_data);
     void injectLight(ResourceManager& res_mgr);
+    void resizeVoxelGrid(int newRes);
 
     void Submit(const RenderCall& _render_packet, ResourceManager& res_mgr);
     void ShadowMappingRenderPass(ResourceManager& res_mgr, const glm::mat4& light_space_matrix);
@@ -61,6 +62,7 @@ public:
         uint32_t _radianceTexture3D = 0;
         uint32_t _occupiedCount = 0;
         bool _showVoxelDebug = false;
+        float _GIIntensity = 1.0F;
         size_t _lastStaticHash = 0;
         // A flag for when the scene's static geometry moves
         bool _dirty = true;

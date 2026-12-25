@@ -91,6 +91,14 @@ public:
         _render_api->blitDepthBuffer(src_fbo_id, dst_fbo_id, width, height);
     }
 
+    static void generateMipmaps3D(uint32_t tex_id){
+        _render_api->generateMipmaps3D(tex_id);
+    }
+
+    static void deleteTexture3D(uint32_t id){
+        _render_api->deleteTexture3D(id);
+    }
+
 private:
     static std::unique_ptr<RenderingAPI> _render_api;
 };

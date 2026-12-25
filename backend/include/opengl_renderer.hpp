@@ -19,7 +19,7 @@ public:
     void endVoxelizationPass(uint32_t window_width, uint32_t window_height) override;
     uint32_t createTexture3D(uint32_t resolution) override;
     void copyImage3D(uint32_t src_tex, uint32_t dst_tex, uint32_t resolution) override;
-
+    void generateMipmaps3D(uint32_t tex_id) override;
     void dispatchCompute(uint32_t groups_x, uint32_t groups_y, uint32_t groups_z) override;
 
     void drawElements(const std::shared_ptr<VertexArray>& vert_array, uint32_t idx_cnt = 0) override;
@@ -31,6 +31,7 @@ public:
     void setLineWidth(float width) override;
 
     void bindTexture(uint32_t _id, uint32_t slot) override;
+    void deleteTexture3D(uint32_t id) override;
 
     void draw_full_screen_quad() override;
 

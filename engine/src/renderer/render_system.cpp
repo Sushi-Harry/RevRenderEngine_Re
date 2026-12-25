@@ -352,25 +352,48 @@ void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene
     // Binding the deferred lighting shader here
     auto dShader = use_pbr ? res_mgr.get_shader("default_shader_deferred_cook_torrance"): res_mgr.get_shader("default_shader_deferred");
     dShader->bindShader();
-        // Binding the global lighting related data
-        if(scene_data._directional_shadow_map_id){
-            GeneralRenderCalls::bindTexture(scene_data._directional_shadow_map_id, TextureSlots::REV_SHADOWMAP_DIRECTIONAL);
-            dShader->setInt("u_ShadowMap", TextureSlots::REV_SHADOWMAP_DIRECTIONAL);
-        }
-        if(scene_data._spot_shadow_map_id){
-            GeneralRenderCalls::bindTexture(scene_data._spot_shadow_map_id, TextureSlots::REV_SHADOWMAP_SPOTLIGHT);
-            dShader->setInt("u_ShadowMaps_SpotLight", TextureSlots::REV_SHADOWMAP_SPOTLIGHT);
-        }
-        if(scene_data._point_shadow_map_id){
-            GeneralRenderCalls::bindTexture(scene_data._point_shadow_map_id, TextureSlots::REV_SHADOWMAP_POINTLIGHT);
-            dShader->setInt("u_ShadowMaps_PointLight", TextureSlots::REV_SHADOWMAP_POINTLIGHT);
-        }
+    // Binding the global lighting related data
+    if(scene_data._directional_shadow_map_id){
+        GeneralRenderCalls::bindTexture(scene_data._directional_shadow_map_id, TextureSlots::REV_SHADOWMAP_DIRECTIONAL);
+        dShader->setInt("u_ShadowMap", TextureSlots::REV_SHADOWMAP_DIRECTIONAL);
+    }
+    if(scene_data._spot_shadow_map_id){
+        GeneralRenderCalls::bindTexture(scene_data._spot_shadow_map_id, TextureSlots::REV_SHADOWMAP_SPOTLIGHT);
+        dShader->setInt("u_ShadowMaps_SpotLight", TextureSlots::REV_SHADOWMAP_SPOTLIGHT);
+    }
+    if(scene_data._point_shadow_map_id){
+        GeneralRenderCalls::bindTexture(scene_data._point_shadow_map_id, TextureSlots::REV_SHADOWMAP_POINTLIGHT);
+        dShader->setInt("u_ShadowMaps_PointLight", TextureSlots::REV_SHADOWMAP_POINTLIGHT);
+    }
 
-        dShader->setInt("u_Skybox", TextureSlots::REV_ENVIRONMENT_SKYBOX);
-        GeneralRenderCalls::draw_full_screen_quad();
-
+    dShader->setInt("u_Skybox", TextureSlots::REV_ENVIRONMENT_SKYBOX);
+    GeneralRenderCalls::bindTexture(_voxelConfig._radianceTexture3D, TextureSlots::REV_MISC_TEXTURE_SLOT);
+    dShader->setInt("u_RadianceGrid", TextureSlots::REV_MISC_TEXTURE_SLOT);
+    dShader->setVec3("u_GridMin", _voxelConfig._gridMin);
+    dShader->setVec3("u_GridMax", _voxelConfig._gridMax);
+    dShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
+    dShader->setFloat("u_GIIntensity", _voxelConfig._GIIntensity);
+    GeneralRenderCalls::draw_full_screen_quad();
 }
 
+void RenderSystem::resizeVoxelGrid(int newRes){
+    if (newRes == _voxelConfig._resolution) return;
+
+    GeneralRenderCalls::deleteTexture3D(_voxelConfig._texture3D);
+    GeneralRenderCalls::deleteTexture3D(_voxelConfig._staticTexture3D);
+    GeneralRenderCalls::deleteTexture3D(_voxelConfig._normalTexture3D);
+    GeneralRenderCalls::deleteTexture3D(_voxelConfig._staticNormalTexture3D);
+    GeneralRenderCalls::deleteTexture3D(_voxelConfig._radianceTexture3D);
+
+    _voxelConfig._resolution = newRes;
+    _voxelConfig._texture3D = GeneralRenderCalls::createTexture3D(newRes);
+    _voxelConfig._staticTexture3D = GeneralRenderCalls::createTexture3D(newRes);
+    _voxelConfig._normalTexture3D = GeneralRenderCalls::createTexture3D(newRes);
+    _voxelConfig._staticNormalTexture3D = GeneralRenderCalls::createTexture3D(newRes);
+    _voxelConfig._radianceTexture3D = GeneralRenderCalls::createTexture3D(newRes);
+
+    _voxelConfig._dirty = true;
+}
 // Modified particle Pass
 void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems){
     if(systems.empty()) return;
@@ -580,6 +603,7 @@ void RenderSystem::injectLight(ResourceManager& res_mgr){
     // Dispatching compute
     uint32_t groups = (_voxelConfig._occupiedCount + 63) / 64;
     GeneralRenderCalls::dispatchCompute(groups, 1, 1);
+    GeneralRenderCalls::generateMipmaps3D(_voxelConfig._radianceTexture3D);
 }
 
 glm::mat4 RenderSystem::CalculateLightSpaceMatrix(const DirectionalLightComponent& dirLight, const Camera3D& cam){
