@@ -262,6 +262,9 @@ void SandboxLayer::onUpdate(float deltaTime){
         _spot_shadow_map->UnbindFramebuffer();
     }
     CHECK_GL("after shadow passes");
+    _render_system.uploadLightsUBO(_scene_data);
+    _render_system.injectLight(_resource_manager);
+
     auto& window = Application::getInstance().getWindow();
 
     // .====.       .====.

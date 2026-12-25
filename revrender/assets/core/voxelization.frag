@@ -1,6 +1,7 @@
 #version 460 core
 
 layout (rgba8, binding=0) uniform image3D u_VoxelGrid;
+layout (rgba8, binding=1) uniform image3D u_VoxelNormal;
 
 in vec3 g_WorldPos;
 in vec3 g_WorldNormal;
@@ -37,6 +38,8 @@ void main(){
     ? texture(u_Material._texture_diffuse, g_TexCoords).rgb
     : u_Material._base_color;
 
-    // imageStore(u_VoxelGrid, voxelCoord, vec4(albedo, 1.0));
-    imageStore(u_VoxelGrid, voxelCoord, vec4(1.0, 0.0, 0.0, 1.0));
+    vec3 encodedNormal = normalize(g_WorldNormal) * 0.5 + 0.5;
+
+    imageStore(u_VoxelGrid, voxelCoord, vec4(albedo, 1.0));
+    imageStore(u_VoxelNormal, voxelCoord, vec4(encodedNormal, 1.0));
 }

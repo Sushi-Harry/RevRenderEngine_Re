@@ -36,9 +36,14 @@ void RenderSystem::Init(){
     struct PackedVoxel{
         glm::ivec4 coord;
         glm::vec4 albedo;
+        glm::vec4 normal;
     };
+    // Required textures
     _voxelConfig._texture3D = GeneralRenderCalls::createTexture3D(_voxelConfig._resolution);
     _voxelConfig._staticTexture3D = GeneralRenderCalls::createTexture3D(_voxelConfig._resolution);
+    _voxelConfig._radianceTexture3D = GeneralRenderCalls::createTexture3D(_voxelConfig._resolution);
+    _voxelConfig._normalTexture3D = GeneralRenderCalls::createTexture3D(_voxelConfig._resolution);
+    _voxelConfig._staticNormalTexture3D = GeneralRenderCalls::createTexture3D(_voxelConfig._resolution);
 
     constexpr uint32_t MAX_VOXELS = 262144;
     _voxelConfig._voxel_ssbo = ShaderStorageBuffer::Create(MAX_VOXELS * sizeof(PackedVoxel));
@@ -286,7 +291,7 @@ void RenderSystem::geometryPass(ResourceManager& res_mgr){
     }
 }
 
-void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene_data, bool use_pbr){
+void RenderSystem::uploadLightsUBO(const SceneData &scene_data){
     // This is for the directional light.
     LightBufferData lightData{};
     lightData._directional_light._direction = scene_data._directional_light._direction;
@@ -340,6 +345,9 @@ void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene
     }
 
     _lights_ubo->setData(&lightData, sizeof(LightBufferData));
+}
+
+void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene_data, bool use_pbr){
 
     // Binding the deferred lighting shader here
     auto dShader = use_pbr ? res_mgr.get_shader("default_shader_deferred_cook_torrance"): res_mgr.get_shader("default_shader_deferred");
@@ -394,6 +402,7 @@ void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera
 void RenderSystem::voxelizeStaticScene(ResourceManager &res_mgr, int _viewportx, int _viewporty){
     auto _voxelShader = res_mgr.get_shader("voxelization_shader");
     GeneralRenderCalls::clearImage3D(_voxelConfig._staticTexture3D);
+    GeneralRenderCalls::clearImage3D(_voxelConfig._staticNormalTexture3D);
     CHECK_GL("clearImage3D");
     GeneralRenderCalls::beginVoxelizationPass(_voxelConfig._resolution);
     CHECK_GL("beginVoxelizationPass");
@@ -404,6 +413,7 @@ void RenderSystem::voxelizeStaticScene(ResourceManager &res_mgr, int _viewportx,
     _voxelShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
 
     GeneralRenderCalls::bindImageTexture(0, _voxelConfig._staticTexture3D, ImageAccess::REV_WRITE_ONLY);
+    GeneralRenderCalls::bindImageTexture(1, _voxelConfig._staticNormalTexture3D, ImageAccess::REV_WRITE_ONLY);
     CHECK_GL("bindImageTexture write");
 
     for(const auto& call : _render_queue){
@@ -433,6 +443,7 @@ void RenderSystem::compactVoxels(ResourceManager &res_mgr){
 
     // Binding the 3d voxel grid (read only) and the SSBOs
     GeneralRenderCalls::bindImageTexture(0, _voxelConfig._texture3D, ImageAccess::REV_READ_ONLY);
+    GeneralRenderCalls::bindImageTexture(1, _voxelConfig._normalTexture3D, ImageAccess::REV_READ_ONLY);
     CHECK_GL("bindImageTexture read");
     _voxelConfig._voxel_ssbo->bind(1);
     _voxelConfig._voxel_counter_ssbo->bind(2);
@@ -453,6 +464,11 @@ void RenderSystem::voxelizeDynamicScene(ResourceManager &res_mgr, int _viewportx
     GeneralRenderCalls::copyImage3D(
         _voxelConfig._staticTexture3D,
         _voxelConfig._texture3D,
+        _voxelConfig._resolution
+    );
+    GeneralRenderCalls::copyImage3D(
+        _voxelConfig._staticNormalTexture3D,
+        _voxelConfig._normalTexture3D,
         _voxelConfig._resolution
     );
     CHECK_GL("dynamic CopyImage3D");
@@ -478,6 +494,7 @@ void RenderSystem::voxelizeDynamicScene(ResourceManager &res_mgr, int _viewportx
     voxelShader->setVec3("u_GridMax", _voxelConfig._gridMax);
     voxelShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
     GeneralRenderCalls::bindImageTexture(0, _voxelConfig._texture3D, ImageAccess::REV_WRITE_ONLY);
+    GeneralRenderCalls::bindImageTexture(1, _voxelConfig._normalTexture3D, ImageAccess::REV_WRITE_ONLY);
     CHECK_GL("dynamic: uniforms + bindImageTexture");
 
     for(const auto& call : _render_queue){
@@ -503,8 +520,9 @@ void RenderSystem::drawVoxelDebug(ResourceManager &res_mgr, const Camera3D &came
     shader->setVec3("u_GridMax", _voxelConfig._gridMax);
     shader->setInt("u_VoxelResolution", _voxelConfig._resolution);
 
+    GeneralRenderCalls::bindImageTexture(0, _voxelConfig._radianceTexture3D, ImageAccess::REV_READ_ONLY);
     _voxelConfig._voxel_ssbo->bind(1);
-    // Bind your 36-vertex unit cube VAO ([-0.5, 0.5]^3) and call:
+    // _debug_voxel_vao->bind();
     glDrawArraysInstanced(GL_TRIANGLES, 0, 36, _voxelConfig._occupiedCount);
 }
 
@@ -539,6 +557,29 @@ bool RenderSystem::CheckStaticSceneDirty(){
     }
 
     return _voxelConfig._dirty;
+}
+
+void RenderSystem::injectLight(ResourceManager& res_mgr){
+    if(_voxelConfig._occupiedCount == 0) return;
+
+    // Clearing the previous frame's radiance
+    GeneralRenderCalls::clearImage3D(_voxelConfig._radianceTexture3D);
+
+    // setting uniforms for the injection shader
+    auto injectionShader = res_mgr.get_shader("voxel_light_injection_shader");
+    injectionShader->bindShader();
+    injectionShader->setInt("u_OccupiedCount", static_cast<int>(_voxelConfig._occupiedCount));
+    injectionShader->setVec3("u_GridMin", _voxelConfig._gridMin);
+    injectionShader->setVec3("u_GridMax", _voxelConfig._gridMax);
+    injectionShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
+
+    // bindign the texture
+    GeneralRenderCalls::bindImageTexture(0, _voxelConfig._radianceTexture3D, ImageAccess::REV_WRITE_ONLY);
+    _voxelConfig._voxel_ssbo->bind(1);
+    // _light_ubo will already be bound at slot 1
+    // Dispatching compute
+    uint32_t groups = (_voxelConfig._occupiedCount + 63) / 64;
+    GeneralRenderCalls::dispatchCompute(groups, 1, 1);
 }
 
 glm::mat4 RenderSystem::CalculateLightSpaceMatrix(const DirectionalLightComponent& dirLight, const Camera3D& cam){

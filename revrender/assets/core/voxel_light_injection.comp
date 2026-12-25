@@ -1,0 +1,134 @@
+#version 460 core
+layout (local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+struct PackedVoxel{
+    ivec4 coord;
+    vec4  albedo;
+    vec4  normal;
+};
+
+layout (std430, binding = 1) readonly buffer VoxelSSBO {
+    PackedVoxel voxels[];
+};
+
+layout (rgba8, binding = 0) uniform writeonly image3D u_RadianceGrid;
+
+uniform int  u_OccupiedCount;
+uniform vec3 u_GridMin;
+uniform vec3 u_GridMax;
+uniform int  u_VoxelResolution;
+
+struct DirectionalLight {
+    vec3 _direction;
+    uint _enabled; // or bool, matches int/uint 4 bytes in std140
+
+    vec3 _color;
+    float _ambient;
+
+    mat4 _light_space_matrix;
+
+    float _specular;
+    float _diffuse;
+};
+
+struct PointLight {
+    vec3  _position;
+    uint  _enabled;
+
+    vec3  _color;
+    float _ambient;
+
+    float _constant;
+    float _linear;
+    float _quadratic;
+    float _specular;
+
+    float _diffuse;
+    float _far_plane;
+
+    float _pad0;
+    float _pad1;
+};
+
+struct SpotLight {
+    vec3 _position;
+    uint _enabled;
+
+    vec3 _direction;
+    float _constant;
+
+    vec3 _color;
+    float _linear;
+
+    mat4 _light_space_matrix;
+
+    float _quadratic;
+    float _ambient;
+    float _specular;
+    float _diffuse;
+
+    float _inner_cutoff;
+    float _outer_cutoff;
+};
+
+layout(std140, binding = 1) uniform LightData {
+    DirectionalLight u_DirLight;
+    PointLight       u_PointLights[4];
+    SpotLight        u_SpotLights[4];
+};
+
+void main(){
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx >= uint(u_OccupiedCount)) return;
+
+    PackedVoxel v = voxels[idx];
+    ivec3 voxelCoord = v.coord.xyz;
+    vec3 albedo = v.albedo.rgb;
+    vec3 N = normalize(v.normal.xyz);
+
+    vec3 voxelSize = (u_GridMax - u_GridMin) / float(u_VoxelResolution);
+    vec3 worldPos = u_GridMin + (vec3(voxelCoord) + 0.5) * voxelSize;
+
+    vec3 radiance = vec3(0.0);
+
+    // Directional Light
+    if(u_DirLight._enabled != 0){
+        vec3 L = normalize(-u_DirLight._direction);
+        float NdotL = max(dot(N, L), 0.0);
+        radiance += albedo * u_DirLight._color * u_DirLight._diffuse * NdotL;
+    }
+
+    // Point light
+    for(int i = 0; i < 4; i++){
+        PointLight pl = u_PointLights[i];
+        if(pl._enabled == 0) continue;
+
+        vec3 toLight = pl._position - worldPos;
+        float dist = length(toLight);
+        vec3 L = toLight / max(dist, 0.0001);
+        float NdotL = max(dot(N, L), 0.0);
+
+        float atten = 1.0 / (pl._constant + pl._linear * dist + pl._quadratic * dist * dist);
+        radiance += albedo * pl._color * pl._diffuse * NdotL * atten;
+    }
+
+    // Spotlights
+    for(int i = 0; i < 4; i++){
+        SpotLight sl = u_SpotLights[i];
+        if(sl._enabled == 0) continue;
+
+        vec3 toLight = sl._position - worldPos;
+        float dist   = length(toLight);
+        vec3 L       = toLight / max(dist, 0.0001);
+        float NdotL  = max(dot(N, L), 0.0);
+
+        float theta   = dot(L, normalize(-sl._direction));
+        float epsilon = max(sl._inner_cutoff - sl._outer_cutoff, 0.0001);
+        float spot    = clamp((theta - sl._outer_cutoff) / epsilon, 0.0, 1.0);
+        float atten   = 1.0 / (sl._constant + sl._linear * dist + sl._quadratic * dist * dist);
+
+        radiance += albedo * sl._color * sl._diffuse * NdotL * atten * spot;
+    }
+
+    imageStore(u_RadianceGrid, voxelCoord, vec4(radiance, 1.0));
+}

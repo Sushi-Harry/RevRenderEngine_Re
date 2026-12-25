@@ -2,12 +2,14 @@
 
 layout (local_size_x = 8, local_size_y = 8, local_size_z = 8) in;
 layout (rgba8, binding = 0) readonly uniform image3D u_VoxelGrid;
+layout (rgba8, binding = 1) readonly uniform image3D u_VoxelNormal;
 
 struct PackedVoxel{
     // x, y, z are voxel coords and the extra w is for padding for std430 alighment
     ivec4 coord;
     // r,g,b are for albedo, a is 1.0 for occupied and 0.0 for unoccupied
     vec4 albedo;
+    vec4 normal;
 };
 
 layout (std430, binding=1) buffer VoxelSSBO{
@@ -35,6 +37,8 @@ void main(){
 
     // reserving a unique slot in 1D ssbo and writing the data
     uint idx = atomicAdd(u_VoxelCount, 1);
+    vec3 n = imageLoad(u_VoxelNormal, coord).rgb * 2.0 - 1.0;
     voxels[idx].coord  = ivec4(coord, 0);
     voxels[idx].albedo = voxel;
+    voxels[idx].normal = vec4(normalize(n), 0.0);
 }

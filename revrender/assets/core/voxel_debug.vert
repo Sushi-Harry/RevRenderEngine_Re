@@ -4,6 +4,7 @@ layout (location = 0) in vec3 aPos;
 struct PackedVoxel {
     ivec4 coord;
     vec4 albedo;
+    vec4 normal;
 };
 
 layout (std430, binding = 1) readonly buffer VoxelSSBO {
@@ -16,6 +17,7 @@ uniform vec3 u_GridMax;
 uniform int  u_VoxelResolution;
 
 out vec3 v_Color;
+flat out ivec3 v_VoxelCoord;
 
 void main() {
     PackedVoxel v = voxels[gl_InstanceID];
@@ -27,5 +29,6 @@ void main() {
     vec3 worldPos = voxelCenter + aPos * voxelSize;
 
     v_Color = v.albedo.rgb;
+    v_VoxelCoord = v.coord.xyz;
     gl_Position = u_ViewProjection * vec4(worldPos, 1.0);
 }

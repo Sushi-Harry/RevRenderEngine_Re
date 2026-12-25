@@ -226,3 +226,7 @@ The MVP of this project might just be this piece of code:
 A TONNE OF DEBUGGING WENT INTO THIS. I SPENT THE ENTIRE DAY YESTERDAY DOING NOTHING BUT WORK!!!!!!!!!!!
 same for today (almost). Extremely pissed to say the least. But oh, well. I love doing this to myself so can't complain.
 Gonna move on and work on some more stuff from the paper.
+
+### Same Day [10:30 P.M.]
+So I've made even more progress. The radiance injection pass works nicely. Also made the debug shader use the radiance 3d texture so it is now used for debugging radiance for the voxels. Very pretty to look at.
+Just 2 or 3 more things to add to make VXGI work!!!!!
