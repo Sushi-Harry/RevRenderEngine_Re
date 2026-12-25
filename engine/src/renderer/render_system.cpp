@@ -38,12 +38,70 @@ void RenderSystem::Init(){
         glm::vec4 albedo;
     };
     _voxelConfig._texture3D = GeneralRenderCalls::createTexture3D(_voxelConfig._resolution);
+    _voxelConfig._staticTexture3D = GeneralRenderCalls::createTexture3D(_voxelConfig._resolution);
 
     constexpr uint32_t MAX_VOXELS = 262144;
     _voxelConfig._voxel_ssbo = ShaderStorageBuffer::Create(MAX_VOXELS * sizeof(PackedVoxel));
 
     uint32_t zero = 0;
     _voxelConfig._voxel_counter_ssbo = ShaderStorageBuffer::Create(sizeof(uint32_t), &zero);
+
+    // Voxel debugging setup
+    _debug_voxel_vao = VertexArray::Create();
+    float cubeVertices[] = {
+        // Back face (-Z)
+        -0.5f, -0.5f, -0.5f,
+        0.5f,  0.5f, -0.5f,
+        0.5f, -0.5f, -0.5f,
+        0.5f,  0.5f, -0.5f,
+        -0.5f, -0.5f, -0.5f,
+        -0.5f,  0.5f, -0.5f,
+
+        // Front face (+Z)
+        -0.5f, -0.5f,  0.5f,
+        0.5f, -0.5f,  0.5f,
+        0.5f,  0.5f,  0.5f,
+        0.5f,  0.5f,  0.5f,
+        -0.5f,  0.5f,  0.5f,
+        -0.5f, -0.5f,  0.5f,
+
+        // Left face (-X)
+        -0.5f,  0.5f,  0.5f,
+        -0.5f,  0.5f, -0.5f,
+        -0.5f, -0.5f, -0.5f,
+        -0.5f, -0.5f, -0.5f,
+        -0.5f, -0.5f,  0.5f,
+        -0.5f,  0.5f,  0.5f,
+
+        // Right face (+X)
+        0.5f,  0.5f,  0.5f,
+        0.5f, -0.5f, -0.5f,
+        0.5f,  0.5f, -0.5f,
+        0.5f, -0.5f, -0.5f,
+        0.5f,  0.5f,  0.5f,
+        0.5f, -0.5f,  0.5f,
+
+        // Bottom face (-Y)
+        -0.5f, -0.5f, -0.5f,
+        0.5f, -0.5f, -0.5f,
+        0.5f, -0.5f,  0.5f,
+        0.5f, -0.5f,  0.5f,
+        -0.5f, -0.5f,  0.5f,
+        -0.5f, -0.5f, -0.5f,
+
+        // Top face (+Y)
+        -0.5f,  0.5f, -0.5f,
+        0.5f,  0.5f,  0.5f,
+        0.5f,  0.5f, -0.5f,
+        0.5f,  0.5f,  0.5f,
+        -0.5f,  0.5f, -0.5f,
+        -0.5f,  0.5f,  0.5f
+    };
+    auto vbo = VertexBuffer::Create(cubeVertices, sizeof(cubeVertices), BufferUsageType::STATIC);
+    vbo->setLayout({
+    {"aPos", ShaderDataType::FLOAT3}
+    });
+    _debug_voxel_vao->addVertexBuffer(vbo);
 }
 
 void RenderSystem::BeginFrame(const Camera3D& cam){
@@ -335,8 +393,7 @@ void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera
 // static geometry voxelization pass
 void RenderSystem::voxelizeStaticScene(ResourceManager &res_mgr, int _viewportx, int _viewporty){
     auto _voxelShader = res_mgr.get_shader("voxelization_shader");
-    // glClearTexImage(_voxelTexture3D, 0, GL_RGBA, GL_FLOAT, nullptr);
-    GeneralRenderCalls::clearImage3D(_voxelConfig._texture3D);
+    GeneralRenderCalls::clearImage3D(_voxelConfig._staticTexture3D);
     CHECK_GL("clearImage3D");
     GeneralRenderCalls::beginVoxelizationPass(_voxelConfig._resolution);
     CHECK_GL("beginVoxelizationPass");
@@ -346,7 +403,7 @@ void RenderSystem::voxelizeStaticScene(ResourceManager &res_mgr, int _viewportx,
     _voxelShader->setVec3("u_GridMax", _voxelConfig._gridMax);
     _voxelShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
 
-    GeneralRenderCalls::bindImageTexture(0, _voxelConfig._texture3D, ImageAccess::REV_WRITE_ONLY);
+    GeneralRenderCalls::bindImageTexture(0, _voxelConfig._staticTexture3D, ImageAccess::REV_WRITE_ONLY);
     CHECK_GL("bindImageTexture write");
 
     for(const auto& call : _render_queue){
@@ -359,6 +416,7 @@ void RenderSystem::voxelizeStaticScene(ResourceManager &res_mgr, int _viewportx,
         CHECK_GL("DrawIndexed voxel");
     }
     GeneralRenderCalls::endVoxelizationPass(_viewportx, _viewporty);
+    CHECK_GL("end of VoxelizeStaticScene");
 }
 
 void RenderSystem::compactVoxels(ResourceManager &res_mgr){
@@ -386,7 +444,68 @@ void RenderSystem::compactVoxels(ResourceManager &res_mgr){
     // debug
     uint32_t occupiedCnt = 0;
     _voxelConfig._voxel_counter_ssbo->getData(&occupiedCnt, sizeof(uint32_t));
-    std::cout << "[VXGI] Occupied voxels: " << occupiedCnt << "\n";
+    _voxelConfig._occupiedCount = occupiedCnt;
+    // std::cout << "[VXGI] Occupied voxels: " << occupiedCnt << "\n";
+}
+
+void RenderSystem::voxelizeDynamicScene(ResourceManager &res_mgr, int _viewportx, int _viewporty){
+    // Copying the data from _staticTexture3D to _texture3D
+    GeneralRenderCalls::copyImage3D(
+        _voxelConfig._staticTexture3D,
+        _voxelConfig._texture3D,
+        _voxelConfig._resolution
+    );
+    CHECK_GL("dynamic CopyImage3D");
+
+    // chekcing if there's anything moving in the scene
+    bool hasDynamic = false;
+    for(const auto& call : _render_queue){
+        if(call._is_dynamic){
+            hasDynamic = true;
+            break;
+        }
+    }
+    // if there's no dynamic objects in the scene, just skip the shit
+    if(!hasDynamic) return;
+
+    // drawing the dynamic objects on the working grid
+    auto voxelShader = res_mgr.get_shader("voxelization_shader");
+    GeneralRenderCalls::beginVoxelizationPass(_voxelConfig._resolution);
+    voxelShader->bindShader();
+    CHECK_GL("dynamic: bindShader");
+
+    voxelShader->setVec3("u_GridMin", _voxelConfig._gridMin);
+    voxelShader->setVec3("u_GridMax", _voxelConfig._gridMax);
+    voxelShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
+    GeneralRenderCalls::bindImageTexture(0, _voxelConfig._texture3D, ImageAccess::REV_WRITE_ONLY);
+    CHECK_GL("dynamic: uniforms + bindImageTexture");
+
+    for(const auto& call : _render_queue){
+        if(!call._is_dynamic) continue;
+        voxelShader->setMat4("u_Model", call._model_matrix);
+        auto mat = res_mgr.get_material(call._material_id);
+        mat.Apply(res_mgr, voxelShader);
+        DrawCommands::DrawIndexed(call._vao, call._idx_count);
+        CHECK_GL("dynamic: DrawIndexed");
+    }
+    GeneralRenderCalls::endVoxelizationPass(_viewportx, _viewporty);
+    CHECK_GL("dynamic: endVoxelizationPass");
+}
+
+void RenderSystem::drawVoxelDebug(ResourceManager &res_mgr, const Camera3D &camera){
+    if (_voxelConfig._occupiedCount == 0) return;
+
+    _debug_voxel_vao->bind();
+    auto shader = res_mgr.get_shader("voxel_debug_shader");
+    shader->bindShader();
+    shader->setMat4("u_ViewProjection", camera.getViewProjMatrix());
+    shader->setVec3("u_GridMin", _voxelConfig._gridMin);
+    shader->setVec3("u_GridMax", _voxelConfig._gridMax);
+    shader->setInt("u_VoxelResolution", _voxelConfig._resolution);
+
+    _voxelConfig._voxel_ssbo->bind(1);
+    // Bind your 36-vertex unit cube VAO ([-0.5, 0.5]^3) and call:
+    glDrawArraysInstanced(GL_TRIANGLES, 0, 36, _voxelConfig._occupiedCount);
 }
 
 bool RenderSystem::CheckStaticSceneDirty(){

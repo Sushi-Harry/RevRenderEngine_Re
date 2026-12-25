@@ -2,6 +2,12 @@
 #include "core/application.hpp"
 #include <GLFW/glfw3.h>
 
+#define CHECK_GL(msg) { \
+    GLenum err; \
+    while ((err = glGetError()) != GL_NO_ERROR) \
+        std::cout << "[GL ERROR] " << msg << " -> 0x" << std::hex << err << std::dec << "\n"; \
+}
+
 std::unique_ptr<RenderingAPI> RenderingAPI::create(){
     return std::make_unique<opengl_renderer>();
 }
@@ -99,7 +105,13 @@ float opengl_renderer::get_time(){
 }
 
 void opengl_renderer::clearImage3D(uint32_t texture_id){
-    glClearTexImage(texture_id, 0, GL_RGBA, GL_FLOAT, nullptr);
+    GLenum prior;
+    while ((prior = glGetError()) != GL_NO_ERROR) {
+        std::cout << "[GL PRIOR] before clearImage3D -> 0x" << std::hex << prior << std::dec << "\n";
+    }
+
+    glClearTexImage(texture_id, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    CHECK_GL("glClearTexImage itself");
 }
 
 void opengl_renderer::bindImageTexture(uint32_t unit, uint32_t texture_id, int access){
@@ -142,4 +154,39 @@ uint32_t opengl_renderer::createTexture3D(uint32_t resolution){
 
     glBindTexture(GL_TEXTURE_3D, 0);
     return texID;
+}
+
+void opengl_renderer::copyImage3D(uint32_t src_tex, uint32_t dst_tex, uint32_t resolution) {
+    // Flush any prior error so we only see copyImageSubData's error
+    while (glGetError() != GL_NO_ERROR) {}
+
+    glCopyImageSubData(
+        src_tex, GL_TEXTURE_3D, 0, 0, 0, 0,
+        dst_tex, GL_TEXTURE_3D, 0, 0, 0, 0,
+        resolution, resolution, resolution
+    );
+
+    GLenum err = glGetError();
+    if (err != GL_NO_ERROR) {
+        std::cout << "[GL ERROR] glCopyImageSubData itself -> 0x"
+                  << std::hex << err << std::dec << "\n";
+    }
+    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_UPDATE_BARRIER_BIT);
+}
+
+void opengl_renderer::setDepthTest(bool enabled) {
+    if (enabled) glEnable(GL_DEPTH_TEST);
+    else         glDisable(GL_DEPTH_TEST);
+}
+
+void opengl_renderer::blitDepthBuffer(uint32_t src_fbo_id, uint32_t dst_fbo_id, uint32_t width, uint32_t height) {
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, src_fbo_id);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dst_fbo_id);
+    glBlitFramebuffer(
+        0, 0, width, height,
+        0, 0, width, height,
+        GL_DEPTH_BUFFER_BIT, GL_NEAREST
+    );
+    // Keep dst bound as the active draw framebuffer (or leave as-is if already bound)
+    glBindFramebuffer(GL_FRAMEBUFFER, dst_fbo_id);
 }

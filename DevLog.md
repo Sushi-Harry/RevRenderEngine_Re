@@ -207,3 +207,22 @@ That aside, I've been gone for about 3 days cause I've been studying up a little
 Day so bad I started enjoying nature. 
 Done implementing Cook-Torrance Reflectance Model (I mean there's still a little work to do there but yeah, it's almost done). And added a little bit of that PBR magic to the mix. metallic and roughness maps are now supported along with a bunch of extra GUI options.
 Moving on to implementing the voxelization pass from the paper now.
+
+### 25 December, 2027 [7:49 P.M.]
+Great day to be sitting at home, working. Everyone's out having fun. Merry Christmas to everyone
+
+Alright so I got a lot of shit done
+Voxelization pass is done
+Added a debugging toggle to visualize the voxels in the scene.
+Dynamic Voxelization is done too. 
+The MVP of this project might just be this piece of code:
+```
+#define CHECK_GL(msg) { \
+    GLenum err; \
+    while ((err = glGetError()) != GL_NO_ERROR) \
+        std::cout << "[GL ERROR] " << msg << " -> 0x" << std::hex << err << std::dec << "\n"; \
+}
+```
+A TONNE OF DEBUGGING WENT INTO THIS. I SPENT THE ENTIRE DAY YESTERDAY DOING NOTHING BUT WORK!!!!!!!!!!!
+same for today (almost). Extremely pissed to say the least. But oh, well. I love doing this to myself so can't complain.
+Gonna move on and work on some more stuff from the paper.

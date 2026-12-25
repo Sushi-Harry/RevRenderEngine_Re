@@ -9,6 +9,8 @@ public:
     void init();
 
     void bind() override;
+    void bindRead() override;
+    void bindDraw() override;
     void unbind() override;
     void resize(uint32_t width, uint32_t height) override;
 

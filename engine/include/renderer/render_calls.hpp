@@ -79,6 +79,18 @@ public:
         _render_api->dispatchCompute(groups_x, groups_y, groups_z);
     }
 
+    static void copyImage3D(uint32_t src, uint32_t dst, uint32_t resolution){
+        _render_api->copyImage3D(src, dst, resolution);
+    }
+
+    static void setDepthTest(bool enabled){
+        _render_api->setDepthTest(enabled);
+    }
+
+    static void blitDepthBuffer(uint32_t src_fbo_id, uint32_t dst_fbo_id, uint32_t width, uint32_t height){
+        _render_api->blitDepthBuffer(src_fbo_id, dst_fbo_id, width, height);
+    }
+
 private:
     static std::unique_ptr<RenderingAPI> _render_api;
 };

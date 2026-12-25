@@ -86,6 +86,7 @@ void ResourceManager::Init(){
     // Voxelization Pass Shader // this one also includes a geometry shader
     load_shader("voxelization_shader", "revrender/assets/core/voxelization.vert", "revrender/assets/core/voxelization.frag", "revrender/assets/core/voxelization.geom");
     load_shader("voxel_compact_shader", "revrender/assets/core/voxel_compact.comp");
+    load_shader("voxel_debug_shader", "revrender/assets/core/voxel_debug.vert", "revrender/assets/core/voxel_debug.frag");
 
     // Loading the default shader for Particle System
     load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");

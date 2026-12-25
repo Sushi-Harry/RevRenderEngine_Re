@@ -132,6 +132,16 @@ void opengl_framebuffer::bind(){
     glViewport(0, 0, _fb_specs._width, _fb_specs._height);
 }
 
+void opengl_framebuffer::bindRead(){
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, _id);
+    glad_glViewport(0, 0, _fb_specs._width, _fb_specs._height);
+}
+
+void opengl_framebuffer::bindDraw(){
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, _id);
+    glad_glViewport(0, 0, _fb_specs._width, _fb_specs._height);
+}
+
 void opengl_framebuffer::unbind(){
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, Application::getInstance().getWindow().getWidth(), Application::getInstance().getWindow().getHeight());

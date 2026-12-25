@@ -35,6 +35,8 @@ public:
     virtual void bind() = 0;
     virtual void unbind() = 0;
     virtual void resize(uint32_t width, uint32_t height) = 0;
+    virtual void bindRead() = 0;
+    virtual void bindDraw() = 0;
 
     virtual uint32_t get_color_attachment_id(uint32_t idx = 0) const = 0;
     virtual uint32_t get_depth_attachment_id() const = 0;

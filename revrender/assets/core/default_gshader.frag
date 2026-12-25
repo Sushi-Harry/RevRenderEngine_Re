@@ -27,7 +27,7 @@ struct Material{
 
 uniform Material u_Material;
 uniform int u_EntityID;
-uniform float u_IsDynamic; // 0.0 = static, 1.0 = dynamic
+uniform int u_IsDynamic; // 0.0 = static, 1.0 = dynamic
 
 void main(){
     vec4 diffuseTexColor = texture(u_Material._texture_diffuse, FragTexCoords);

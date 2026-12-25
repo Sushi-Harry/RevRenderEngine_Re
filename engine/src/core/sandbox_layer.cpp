@@ -10,6 +10,12 @@
 
 #include "glm/gtc/type_ptr.hpp"
 
+#define CHECK_GL(msg) { \
+    GLenum err; \
+    while ((err = glGetError()) != GL_NO_ERROR) \
+        std::cout << "[GL ERROR] " << msg << " -> 0x" << std::hex << err << std::dec << "\n"; \
+}
+
 void SandboxLayer::onAttach(){
     _lastMouseX = 0.0F;
     _lastMouseY = 0.0F;
@@ -205,9 +211,11 @@ void SandboxLayer::onUpdate(float deltaTime){
     // || ASS  for VOXELIZATION
     if(_render_system.CheckStaticSceneDirty()){
         _render_system.voxelizeStaticScene(_resource_manager, _viewport_size.x, _viewport_size.y);
-        _render_system.compactVoxels(_resource_manager);
         _render_system.SetVoxelizationNotDirty();
     }
+    _render_system.voxelizeDynamicScene(_resource_manager, _viewport_size.x, _viewport_size.y);
+    _render_system.compactVoxels(_resource_manager);
+    CHECK_GL("after compactVoxels");
 
     // This is for directional light shadows
     if(_scene_data._directional_light._enabled){
@@ -253,6 +261,7 @@ void SandboxLayer::onUpdate(float deltaTime){
         }
         _spot_shadow_map->UnbindFramebuffer();
     }
+    CHECK_GL("after shadow passes");
     auto& window = Application::getInstance().getWindow();
 
     // .====.       .====.
@@ -271,6 +280,7 @@ void SandboxLayer::onUpdate(float deltaTime){
         GeneralRenderCalls::clear();
         GeneralRenderCalls::clear_fb_color_attchment(3, -1);
         _render_system.geometryPass(_resource_manager);
+        CHECK_GL("after geometryPass");
     _geometry_fbo->unbind();
     _geom_timer.End();
     // .====.
@@ -288,27 +298,35 @@ void SandboxLayer::onUpdate(float deltaTime){
         _scene_data._spot_shadow_map_id = _spot_shadow_map->GetTextureID();
         _scene_data._point_shadow_map_id = _point_shadow_map->GetTextureID();
 
-        glDisable(GL_DEPTH_TEST);
+        GeneralRenderCalls::setDepthTest(0);
         _lighting_timer.Begin();
             _render_system.lightingPass(_resource_manager, _scene_data, _use_pbr_lighting);
+            CHECK_GL("after lightingPass");
         _lighting_timer.End();
-        glEnable(GL_DEPTH_TEST);
+        GeneralRenderCalls::setDepthTest(1);
 
         // .====.
         // ||  ||
         // ||===`
         // ||
         // || ASS  3 (Kinda...)
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, _geometry_fbo->get_id());
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, _imgui_fbo->get_id());
 
-        glBlitFramebuffer(
-            0, 0, (int)_viewport_size.x, (int)_viewport_size.y,
-            0, 0, (int)_viewport_size.x, (int)_viewport_size.y,
-            GL_DEPTH_BUFFER_BIT, GL_NEAREST
+        GeneralRenderCalls::blitDepthBuffer(
+            _geometry_fbo->get_id(),
+            _imgui_fbo->get_id(),
+            static_cast<uint32_t>(_viewport_size.x),
+            static_cast<uint32_t>(_viewport_size.y)
         );
+        CHECK_GL("after blitDepthBuffer");
 
         _sbox->draw(_resource_manager, _scene_data._camera);
+        CHECK_GL("after skybox");
+
+        // Debugging purposes only!!
+        if(_render_system._voxelConfig._showVoxelDebug){
+            _render_system.drawVoxelDebug(_resource_manager, _scene_data._camera);
+            CHECK_GL("after drawVoxelDebug");
+        }
 
         // .====.
         // ||  ||
@@ -317,6 +335,7 @@ void SandboxLayer::onUpdate(float deltaTime){
         // || ASS  4 (This one's for all my particles out there man...)
         auto active_particles = _scene.get_active_particle_systems();
         _render_system.particlePass(_resource_manager, _scene_data._camera, active_particles);
+        CHECK_GL("after particlePass");
 
         _render_system.ClearRenderQueue();
     _imgui_fbo->unbind();
@@ -326,6 +345,7 @@ void SandboxLayer::onUpdate(float deltaTime){
     ctx._time = GeneralRenderCalls::get_time();
     _post_timer.Begin();
         _final_scene_texture_id = _postprocessing_system.Execute(_imgui_fbo->get_color_attachment_id(), _resource_manager, ctx);
+        CHECK_GL("after postprocessing");
     _post_timer.End();
 }
 
@@ -435,6 +455,10 @@ void SandboxLayer::onRenderGUI() {
                 dl._enabled = !dl._enabled;
             }
         }
+    ImGui::End();
+
+    ImGui::Begin("Debug");
+        ImGui::Checkbox("Show Debug Voxels", &_render_system._voxelConfig._showVoxelDebug);
     ImGui::End();
 }
 

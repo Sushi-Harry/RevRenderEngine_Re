@@ -28,6 +28,8 @@ public:
     // Voxeliztion pass(es) / optionally plural cause I'm only adding it for static geometry right now
     void voxelizeStaticScene(ResourceManager& res_mgr, int _viewportx, int viewporty);
     void compactVoxels(ResourceManager& res_mgr);
+    void voxelizeDynamicScene(ResourceManager& res_mgr, int _viewportx, int viewporty);
+    void drawVoxelDebug(ResourceManager& res_mgr, const Camera3D& camera);
 
     void Submit(const RenderCall& _render_packet, ResourceManager& res_mgr);
     void ShadowMappingRenderPass(ResourceManager& res_mgr, const glm::mat4& light_space_matrix);
@@ -50,7 +52,9 @@ public:
         glm::vec3 _gridMin = glm::vec3(-10.0F);
         glm::vec3 _gridMax = glm::vec3(10.0F);
         uint32_t _texture3D = 0;
+        uint32_t _staticTexture3D = 0;
         uint32_t _occupiedCount = 0;
+        bool _showVoxelDebug = false;
         size_t _lastStaticHash = 0;
         // A flag for when the scene's static geometry moves
         bool _dirty = true;
@@ -60,6 +64,7 @@ public:
     VXGISettings _voxelConfig;
 private:
     CullStats _cull_stats;
+    std::shared_ptr<VertexArray> _debug_voxel_vao;
     std::vector<RenderCall> _render_queue;
     std::shared_ptr<UniformBuffer> _camera_ubo;
     std::shared_ptr<UniformBuffer> _lights_ubo;
