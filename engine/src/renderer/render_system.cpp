@@ -582,7 +582,7 @@ bool RenderSystem::CheckStaticSceneDirty(){
     return _voxelConfig._dirty;
 }
 
-void RenderSystem::injectLight(ResourceManager& res_mgr){
+void RenderSystem::injectLight(ResourceManager& res_mgr, const SceneData& scene_data){
     if(_voxelConfig._occupiedCount == 0) return;
 
     // Clearing the previous frame's radiance
@@ -591,6 +591,18 @@ void RenderSystem::injectLight(ResourceManager& res_mgr){
     // setting uniforms for the injection shader
     auto injectionShader = res_mgr.get_shader("voxel_light_injection_shader");
     injectionShader->bindShader();
+    if (scene_data._directional_shadow_map_id) {
+        GeneralRenderCalls::bindTexture(scene_data._directional_shadow_map_id, TextureSlots::REV_SHADOWMAP_DIRECTIONAL);
+        injectionShader->setInt("u_ShadowMap", TextureSlots::REV_SHADOWMAP_DIRECTIONAL);
+    }
+    if (scene_data._spot_shadow_map_id) {
+        GeneralRenderCalls::bindTexture(scene_data._spot_shadow_map_id, TextureSlots::REV_SHADOWMAP_SPOTLIGHT);
+        injectionShader->setInt("u_ShadowMaps_SpotLight", TextureSlots::REV_SHADOWMAP_SPOTLIGHT);
+    }
+    if (scene_data._point_shadow_map_id) {
+        GeneralRenderCalls::bindTexture(scene_data._point_shadow_map_id, TextureSlots::REV_SHADOWMAP_POINTLIGHT);
+        injectionShader->setInt("u_ShadowMaps_PointLight", TextureSlots::REV_SHADOWMAP_POINTLIGHT);
+    }
     injectionShader->setInt("u_OccupiedCount", static_cast<int>(_voxelConfig._occupiedCount));
     injectionShader->setVec3("u_GridMin", _voxelConfig._gridMin);
     injectionShader->setVec3("u_GridMax", _voxelConfig._gridMax);

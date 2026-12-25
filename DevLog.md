@@ -230,3 +230,8 @@ Gonna move on and work on some more stuff from the paper.
 ### Same Day [10:30 P.M.]
 So I've made even more progress. The radiance injection pass works nicely. Also made the debug shader use the radiance 3d texture so it is now used for debugging radiance for the voxels. Very pretty to look at.
 Just 2 or 3 more things to add to make VXGI work!!!!!
+
+So I'm calling it a night. (12 AM right now). VXGI is done. The renderer now also takes into account the shadows / occludes the voxels that are supposed to be under shadow. So the only things left now are:
+1. Optimization... (Right now it runs on my iGPU at like 35fps at approximately 720p viewport resolution. Voxelization Resolution = 256 and the grid min and max being default at (-10, -10, -10) and (10, 10, 10));
+2. Specular Cone Tracing for reflections
+Tomorrow's gonna be a big day for me. I never thought I'd take this project this far!!!

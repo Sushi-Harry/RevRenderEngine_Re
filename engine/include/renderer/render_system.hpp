@@ -32,7 +32,7 @@ public:
     void drawVoxelDebug(ResourceManager& res_mgr, const Camera3D& camera);
     // Light Injection
     void uploadLightsUBO(const SceneData& scene_data);
-    void injectLight(ResourceManager& res_mgr);
+    void injectLight(ResourceManager& res_mgr, const SceneData& scene_data);
     void resizeVoxelGrid(int newRes);
 
     void Submit(const RenderCall& _render_packet, ResourceManager& res_mgr);

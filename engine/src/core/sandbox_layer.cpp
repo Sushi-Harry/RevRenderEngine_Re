@@ -262,8 +262,11 @@ void SandboxLayer::onUpdate(float deltaTime){
         _spot_shadow_map->UnbindFramebuffer();
     }
     CHECK_GL("after shadow passes");
+    _scene_data._directional_shadow_map_id = _directional_shadow_map->GetTextureID();
+    _scene_data._spot_shadow_map_id = _spot_shadow_map->GetTextureID();
+    _scene_data._point_shadow_map_id = _point_shadow_map->GetTextureID();
     _render_system.uploadLightsUBO(_scene_data);
-    _render_system.injectLight(_resource_manager);
+    _render_system.injectLight(_resource_manager, _scene_data);
 
     auto& window = Application::getInstance().getWindow();
 
@@ -296,10 +299,6 @@ void SandboxLayer::onUpdate(float deltaTime){
         GeneralRenderCalls::bindTexture(_geometry_fbo->get_color_attachment_id(0), 0);
         GeneralRenderCalls::bindTexture(_geometry_fbo->get_color_attachment_id(1), 1);
         GeneralRenderCalls::bindTexture(_geometry_fbo->get_color_attachment_id(2), 2);
-
-        _scene_data._directional_shadow_map_id = _directional_shadow_map->GetTextureID();
-        _scene_data._spot_shadow_map_id = _spot_shadow_map->GetTextureID();
-        _scene_data._point_shadow_map_id = _point_shadow_map->GetTextureID();
 
         GeneralRenderCalls::setDepthTest(0);
         _lighting_timer.Begin();
