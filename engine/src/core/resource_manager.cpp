@@ -89,6 +89,7 @@ void ResourceManager::Init(){
     load_shader("voxel_debug_shader", "revrender/assets/core/voxel_debug.vert", "revrender/assets/core/voxel_debug.frag");
     load_shader("voxel_light_injection_shader", "revrender/assets/core/voxel_light_injection.comp");
 
+    load_shader("build_indirect_shader", "revrender/assets/core/build_indirect.comp");
     // Loading the default shader for Particle System
     load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
 

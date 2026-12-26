@@ -13,7 +13,10 @@ layout (std430, binding = 1) readonly buffer VoxelSSBO {
 
 layout (rgba8, binding = 0) uniform writeonly image3D u_RadianceGrid;
 
-uniform int  u_OccupiedCount;
+layout(std430, binding = 2) readonly buffer CounterBuffer {
+    uint u_OccupiedCount;
+};
+
 uniform vec3 u_GridMin;
 uniform vec3 u_GridMax;
 uniform int  u_VoxelResolution;

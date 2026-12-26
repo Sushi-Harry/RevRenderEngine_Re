@@ -8,6 +8,7 @@
 #include "renderer/culling.hpp"
 #include "renderer/ssbo.hpp"
 #include <cstring>
+#include "renderer/dispatch_indirect_buffer.hpp"
 
 #define CHECK_GL(msg) { \
     GLenum err; \
@@ -51,6 +52,7 @@ void RenderSystem::Init(){
     uint32_t zero = 0;
     _voxelConfig._voxel_counter_ssbo = ShaderStorageBuffer::Create(sizeof(uint32_t), &zero);
 
+    _voxelConfig._dispatch_indirect_buffer = DispatchIndirectBuffer::Create({1, 1, 1});
     // Voxel debugging setup
     _debug_voxel_vao = VertexArray::Create();
     float cubeVertices[] = {
@@ -475,14 +477,24 @@ void RenderSystem::compactVoxels(ResourceManager &res_mgr){
     uint32_t groups = (_voxelConfig._resolution + 7) / 8;
     GeneralRenderCalls::dispatchCompute(groups, groups, groups);
     CHECK_GL("dispatchCompute");
-    // debug
-    uint32_t occupiedCnt = 0;
-    _voxelConfig._voxel_counter_ssbo->getData(&occupiedCnt, sizeof(uint32_t));
-    _voxelConfig._occupiedCount = occupiedCnt;
+    // // debug
+    // uint32_t occupiedCnt = 0;
+    // _voxelConfig._voxel_counter_ssbo->getData(&occupiedCnt, sizeof(uint32_t));
+    // _voxelConfig._occupiedCount = occupiedCnt;
     // std::cout << "[VXGI] Occupied voxels: " << occupiedCnt << "\n";
 }
 
 void RenderSystem::voxelizeDynamicScene(ResourceManager &res_mgr, int _viewportx, int _viewporty){
+    bool hasDynamic = false;
+    for(const auto& call : _render_queue){
+        if(call._is_dynamic){
+            hasDynamic = true;
+            break;
+        }
+    }
+    if (!hasDynamic && !_voxelConfig._dirty) return;
+    _voxelConfig._hasDynamicObjects = hasDynamic;
+
     // Copying the data from _staticTexture3D to _texture3D
     GeneralRenderCalls::copyImage3D(
         _voxelConfig._staticTexture3D,
@@ -496,15 +508,6 @@ void RenderSystem::voxelizeDynamicScene(ResourceManager &res_mgr, int _viewportx
     );
     CHECK_GL("dynamic CopyImage3D");
 
-    // chekcing if there's anything moving in the scene
-    bool hasDynamic = false;
-    for(const auto& call : _render_queue){
-        if(call._is_dynamic){
-            hasDynamic = true;
-            break;
-        }
-    }
-    // if there's no dynamic objects in the scene, just skip the shit
     if(!hasDynamic) return;
 
     // drawing the dynamic objects on the working grid
@@ -533,6 +536,10 @@ void RenderSystem::voxelizeDynamicScene(ResourceManager &res_mgr, int _viewportx
 }
 
 void RenderSystem::drawVoxelDebug(ResourceManager &res_mgr, const Camera3D &camera){
+    uint32_t occupiedCnt = 0;
+    _voxelConfig._voxel_counter_ssbo->getData(&occupiedCnt, sizeof(uint32_t));
+    _voxelConfig._occupiedCount = occupiedCnt;
+    if (occupiedCnt == 0) return;
     if (_voxelConfig._occupiedCount == 0) return;
 
     _debug_voxel_vao->bind();
@@ -583,8 +590,14 @@ bool RenderSystem::CheckStaticSceneDirty(){
 }
 
 void RenderSystem::injectLight(ResourceManager& res_mgr, const SceneData& scene_data){
-    if(_voxelConfig._occupiedCount == 0) return;
 
+    auto buildIndirectShader = res_mgr.get_shader("build_indirect_shader");
+    buildIndirectShader->bindShader();
+    _voxelConfig._voxel_counter_ssbo->bind(0);
+    _voxelConfig._dispatch_indirect_buffer->bindAsSSBO(1);
+    GeneralRenderCalls::dispatchCompute(1, 1, 1);
+    // need to find a way to rip this line out of here
+    glMemoryBarrier(GL_COMMAND_BARRIER_BIT | GL_SHADER_STORAGE_BARRIER_BIT);
     // Clearing the previous frame's radiance
     GeneralRenderCalls::clearImage3D(_voxelConfig._radianceTexture3D);
 
@@ -603,7 +616,6 @@ void RenderSystem::injectLight(ResourceManager& res_mgr, const SceneData& scene_
         GeneralRenderCalls::bindTexture(scene_data._point_shadow_map_id, TextureSlots::REV_SHADOWMAP_POINTLIGHT);
         injectionShader->setInt("u_ShadowMaps_PointLight", TextureSlots::REV_SHADOWMAP_POINTLIGHT);
     }
-    injectionShader->setInt("u_OccupiedCount", static_cast<int>(_voxelConfig._occupiedCount));
     injectionShader->setVec3("u_GridMin", _voxelConfig._gridMin);
     injectionShader->setVec3("u_GridMax", _voxelConfig._gridMax);
     injectionShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
@@ -611,10 +623,12 @@ void RenderSystem::injectLight(ResourceManager& res_mgr, const SceneData& scene_
     // bindign the texture
     GeneralRenderCalls::bindImageTexture(0, _voxelConfig._radianceTexture3D, ImageAccess::REV_WRITE_ONLY);
     _voxelConfig._voxel_ssbo->bind(1);
-    // _light_ubo will already be bound at slot 1
+    _voxelConfig._voxel_counter_ssbo->bind(2);
+
     // Dispatching compute
-    uint32_t groups = (_voxelConfig._occupiedCount + 63) / 64;
-    GeneralRenderCalls::dispatchCompute(groups, 1, 1);
+    _voxelConfig._dispatch_indirect_buffer->bind();
+    GeneralRenderCalls::dispatchComputeIndirect(0);
+    _voxelConfig._dispatch_indirect_buffer->unbind();
     GeneralRenderCalls::generateMipmaps3D(_voxelConfig._radianceTexture3D);
 }
 

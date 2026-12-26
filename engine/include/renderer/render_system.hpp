@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer/camera.hpp"
+#include "renderer/dispatch_indirect_buffer.hpp"
 #include "renderer/particle_system.hpp"
 #include "renderer/render_calls.hpp"
 #include "core/resource_manager.hpp"
@@ -66,8 +67,10 @@ public:
         size_t _lastStaticHash = 0;
         // A flag for when the scene's static geometry moves
         bool _dirty = true;
+        bool _hasDynamicObjects = false;
         std::shared_ptr<ShaderStorageBuffer> _voxel_ssbo;
         std::shared_ptr<ShaderStorageBuffer> _voxel_counter_ssbo;
+        std::shared_ptr<DispatchIndirectBuffer> _dispatch_indirect_buffer;
     };
     VXGISettings _voxelConfig;
 private:

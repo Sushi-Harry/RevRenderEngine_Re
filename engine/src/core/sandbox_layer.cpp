@@ -209,14 +209,20 @@ void SandboxLayer::onUpdate(float deltaTime){
     // ||===`
     // ||
     // || ASS  for VOXELIZATION
-    if(_render_system.CheckStaticSceneDirty()){
+    bool staticDirty = _render_system.CheckStaticSceneDirty();
+    if(staticDirty){
         _render_system.voxelizeStaticScene(_resource_manager, _viewport_size.x, _viewport_size.y);
-        _render_system.SetVoxelizationNotDirty();
     }
     _render_system.voxelizeDynamicScene(_resource_manager, _viewport_size.x, _viewport_size.y);
-    _render_system.compactVoxels(_resource_manager);
+    // Only re-compact if static changed OR dynamic objects were actually drawn this frame
+    if (staticDirty || _render_system._voxelConfig._hasDynamicObjects) {
+        _render_system.compactVoxels(_resource_manager);
+    }
     CHECK_GL("after compactVoxels");
-
+    if (staticDirty) {
+        _render_system.SetVoxelizationNotDirty();
+    }
+    // _render_system.injectLight(_resource_manager, _scene_data);
     // This is for directional light shadows
     if(_scene_data._directional_light._enabled){
         glm::mat4 lightSpaceMat = _render_system.CalculateLightSpaceMatrix(_scene_data._directional_light, _scene_data._camera);

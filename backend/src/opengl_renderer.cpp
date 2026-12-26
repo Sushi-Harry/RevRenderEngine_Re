@@ -202,3 +202,8 @@ void opengl_renderer::generateMipmaps3D(uint32_t tex_id){
 void opengl_renderer::deleteTexture3D(uint32_t id){
     glDeleteTextures(1, &id);
 }
+
+void opengl_renderer::dispatchComputeIndirect(size_t offset){
+    glDispatchComputeIndirect(static_cast<GLintptr>(offset));
+    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+}

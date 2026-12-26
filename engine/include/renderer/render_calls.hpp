@@ -99,6 +99,10 @@ public:
         _render_api->deleteTexture3D(id);
     }
 
+    static void dispatchComputeIndirect(size_t offset){
+        _render_api->dispatchComputeIndirect(offset);
+    }
+
 private:
     static std::unique_ptr<RenderingAPI> _render_api;
 };

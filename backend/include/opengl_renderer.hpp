@@ -33,6 +33,8 @@ public:
     void bindTexture(uint32_t _id, uint32_t slot) override;
     void deleteTexture3D(uint32_t id) override;
 
+    void dispatchComputeIndirect(size_t offset) override;
+
     void draw_full_screen_quad() override;
 
     float get_time() override;
