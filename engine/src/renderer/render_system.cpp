@@ -484,6 +484,11 @@ void RenderSystem::compactVoxels(ResourceManager &res_mgr){
     // std::cout << "[VXGI] Occupied voxels: " << occupiedCnt << "\n";
 }
 
+void RenderSystem::SetVoxelizationDirty(){
+    _voxelConfig._dirty = true;
+    for (auto& c : _point_shadow_cache) c._dirty = true;
+}
+
 void RenderSystem::voxelizeDynamicScene(ResourceManager &res_mgr, int _viewportx, int _viewporty){
     bool hasDynamic = false;
     for(const auto& call : _render_queue){

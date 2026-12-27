@@ -304,23 +304,45 @@ void SandboxLayer::onUpdate(float deltaTime){
     // This loop is for the point light shadows
     _point_shadow_timer.Begin();
     if(!_scene_data._point_lights.empty()){
-        _point_shadow_map->BindFramebuffer();
-            for(int i = 0; i < _scene_data._point_lights.size(); i++){
-                auto& pl = _scene_data._point_lights[i];
-                if(!pl._enabled) continue;
-                if(!_render_system.AnyCasterInSphere(pl._position, pl._far_plane)) continue;
+        bool bound = false;
+        for(int i = 0; i < _scene_data._point_lights.size() && i < 4; i++){
+            auto& pl = _scene_data._point_lights[i];
+            if(!pl._enabled) continue;
 
-                auto matrices = _render_system.CalculatePointLightSpaceMatrices(pl, pl._far_plane);
+            auto& cache = _render_system._point_shadow_cache[i];
+            bool lightMoved = (pl._position != cache._lastPosition) || (pl._far_plane != cache._lastFarPlane);
+            bool hasDynamic = _render_system._voxelConfig._hasDynamicObjects;
 
-                for(int face = 0; face < 6; face++){
-                    _point_shadow_map->BindLayerTarget(i * 6 + face);
-                    GeneralRenderCalls::clear_depth_buffer_bit_only();
-
-                    // Sends matrices[face] to the GPU and draws _render_queue
-                    _render_system.ShadowMappingRenderPass(_resource_manager, matrices[face]);
-                }
+            if(!cache._dirty && !lightMoved &&  !staticDirty && !hasDynamic){
+                continue;
             }
-        _point_shadow_map->UnbindFramebuffer();
+
+            if (!_render_system.AnyCasterInSphere(pl._position, pl._far_plane)) {
+                cache._dirty = false;
+                cache._lastPosition = pl._position;
+                cache._lastFarPlane = pl._far_plane;
+                continue;
+            }
+
+            if(!bound){
+                _point_shadow_map->BindFramebuffer();
+                bound = true;
+            }
+
+            auto matrices = _render_system.CalculatePointLightSpaceMatrices(pl, pl._far_plane);
+            for(int face = 0; face < 6; face++){
+                _point_shadow_map->BindLayerTarget(static_cast<int>(i) * 6 + face);
+                GeneralRenderCalls::clear_depth_buffer_bit_only();
+                _render_system.ShadowMappingRenderPass(_resource_manager, matrices[face]);
+            }
+
+            cache._lastFarPlane = pl._far_plane;
+            cache._lastPosition = pl._position;
+            cache._dirty = false;
+        }
+        if(bound){
+            _point_shadow_map->UnbindFramebuffer();
+        }
     }
     _point_shadow_timer.End();
     // This loop is for spot light shadows

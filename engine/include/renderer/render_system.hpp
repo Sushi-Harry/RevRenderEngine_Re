@@ -48,7 +48,7 @@ public:
     bool AnyCasterInSphere(const glm::vec3& center, float radius) const;
     const CullStats& GetCullStats() const { return _cull_stats;}
     bool IsDirtyForVoxelization() const { return _voxelConfig._dirty; }
-    void SetVoxelizationDirty() { _voxelConfig._dirty = true; }
+    void SetVoxelizationDirty();
     void SetVoxelizationNotDirty() { _voxelConfig._dirty = false; }
     bool CheckStaticSceneDirty();
 
@@ -73,6 +73,7 @@ public:
         std::shared_ptr<DispatchIndirectBuffer> _dispatch_indirect_buffer;
     };
     VXGISettings _voxelConfig;
+    std::array<PointShadowCache, 4> _point_shadow_cache;
 private:
     CullStats _cull_stats;
     std::shared_ptr<VertexArray> _debug_voxel_vao;

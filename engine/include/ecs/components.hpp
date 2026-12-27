@@ -120,6 +120,12 @@ struct PointLightComponent{
     float _far_plane = 25.0F;
 };
 
+struct PointShadowCache{
+    glm::vec3 _lastPosition = {0.0F, 0.0F, 0.0F};
+    float _lastFarPlane = 0.0F;
+    bool _dirty = true;
+};
+
 struct SpotLightComponent{
     bool _enabled = true;
 

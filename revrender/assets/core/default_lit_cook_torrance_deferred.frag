@@ -9,6 +9,11 @@ layout (binding = 2) uniform sampler2D gPosition;
 
 const float PI = 3.14159265359;
 
+const vec3 sampleOffsetDirections[8] = vec3[](
+    vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1),
+    vec3( 1,  1, -1), vec3( 1, -1, -1), vec3(-1, -1, -1), vec3(-1,  1, -1)
+);
+
 // 48+64 Bytes after 8 bytes of padding
 struct DirectionalLight{
     // 16 Bytes
@@ -106,13 +111,13 @@ uniform vec3 u_GridMax;
 uniform int u_VoxelResolution;
 uniform float u_GIIntensity;
 
-const vec3 sampleOffsetDirections[20] = vec3[](
-    vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1),
-    vec3( 1,  1, -1), vec3( 1, -1, -1), vec3(-1, -1, -1), vec3(-1,  1, -1),
-    vec3( 1,  1,  0), vec3( 1, -1,  0), vec3(-1, -1,  0), vec3(-1,  1,  0),
-    vec3( 1,  0,  1), vec3(-1,  0,  1), vec3( 1,  0, -1), vec3(-1,  0, -1),
-    vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
-);
+// const vec3 sampleOffsetDirections[20] = vec3[](
+//     vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1),
+//     vec3( 1,  1, -1), vec3( 1, -1, -1), vec3(-1, -1, -1), vec3(-1,  1, -1),
+//     vec3( 1,  1,  0), vec3( 1, -1,  0), vec3(-1, -1,  0), vec3(-1,  1,  0),
+//     vec3( 1,  0,  1), vec3(-1,  0,  1), vec3( 1,  0, -1), vec3(-1,  0, -1),
+//     vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
+// );
 
 // HELPER FUNCTIONS FOR PBR
 float DistributionGGX(vec3 N, vec3 H, float roughness){
@@ -355,7 +360,10 @@ vec3 calc_point_light(PointLight light, int lightIndex, vec3 N, vec3 fragPos, ve
 
     vec3 L = normalize(light._position - fragPos);
     float dist = length(light._position - fragPos);
+    float NdotL = dot(N, L);
+    if(NdotL <= 0.0) return vec3(0.0);
     float attenuation = 1.0 / (light._constant + light._linear * dist + light._quadratic * (dist * dist));
+    if(attenuation < 0.005) return vec3(0.0);
     vec3 radiance = light._color * light._diffuse * attenuation;
 
     vec3 ambient = light._color * light._ambient * albedo * attenuation;
@@ -440,6 +448,8 @@ float calc_shadows_spot(vec3 lightDir, vec4 fragPosLightSpace, vec3 normal, int 
 }
 
 float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightIndex, vec3 viewPos, vec3 normal) {
+    // return 0.0;
+
     vec3 fragToLight = fragPos - lightPos;
     float nearPlane = 0.5;
 
@@ -464,7 +474,7 @@ float calc_shadows_point(vec3 fragPos, vec3 lightPos, float farPlane, int lightI
     float shadow = (currentDepth - bias > centerDepth) ? 1.0 : 0.0;
 
     float diskRadius = length(fragToLight) * 0.01;
-    int samples = 20;
+    int samples = 8;
     for (int i = 0; i < samples; ++i) {
         vec3 sampleDir = fragToLight + sampleOffsetDirections[i] * diskRadius;
         float denom = dot(normal, sampleDir);
