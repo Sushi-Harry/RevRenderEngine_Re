@@ -1,5 +1,6 @@
 #include "core/sandbox_layer.hpp"
 #include "ImGuizmo.h"
+#include <filesystem>
 #include "events/event_dispatcher.hpp"
 #include <chrono>
 #include <unordered_set>
@@ -14,6 +15,73 @@
     GLenum err; \
     while ((err = glGetError()) != GL_NO_ERROR) \
         std::cout << "[GL ERROR] " << msg << " -> 0x" << std::hex << err << std::dec << "\n"; \
+}
+
+namespace fs = std::filesystem;
+static bool drawFileBrowserSetup(
+    const char* pop_up_name,
+    std::string& current_dir,
+    std::string& selected_path,
+    const std::vector<std::string>& extensions = {}
+){
+    bool file_chosen = false;
+    if(ImGui::BeginPopupModal(pop_up_name, nullptr, ImGuiWindowFlags_AlwaysAutoResize)){
+        ImGui::Text("Dir: %s", current_dir.c_str());
+
+        if (ImGui::Button(".. (Up)")) {
+            fs::path parent = fs::path(current_dir).parent_path();
+            if (!parent.empty()) {
+                current_dir = parent.string();
+            }
+        }
+
+        ImGui::Separator();
+
+        ImGui::BeginChild("FileList", ImVec2(480, 260), true);
+        if (fs::exists(current_dir) && fs::is_directory(current_dir)) {
+            for (const auto& entry : fs::directory_iterator(current_dir)) {
+                const auto& p = entry.path();
+                std::string name = p.filename().string();
+
+                if (entry.is_directory()) {
+                    if (ImGui::Selectable(("[DIR] " + name).c_str(), false)) {
+                        current_dir = p.string();
+                    }
+                } else {
+                    std::string ext = p.extension().string();
+                    bool match = extensions.empty();
+                    for (const auto& allowed : extensions) {
+                        if (ext == allowed) {
+                            match = true;
+                            break;
+                        }
+                    }
+                    if (!match) continue;
+
+                    if (ImGui::Selectable(name.c_str(), selected_path == p.string())) {
+                        selected_path = p.string();
+                    }
+                }
+            }
+        }
+        ImGui::EndChild();
+
+        ImGui::Separator();
+        ImGui::Text("Selected: %s", selected_path.empty() ? "(none)" : selected_path.c_str());
+
+        if (ImGui::Button("Select", ImVec2(120, 0)) && !selected_path.empty()) {
+            file_chosen = true;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(120, 0))) {
+            ImGui::CloseCurrentPopup();
+        }
+
+        ImGui::EndPopup();
+    }
+
+    return file_chosen;
 }
 
 void SandboxLayer::onAttach(){
@@ -681,11 +749,55 @@ void SandboxLayer::drawSceneHierarchyPanel(){
         if (ImGui::BeginPopupModal("Load 3D Model", NULL, ImGuiWindowFlags_AlwaysAutoResize)) {
             static char name_buf[128] = "New Model";
             static char path_buf[256] = "revrender/assets/models/";
-
+            static std::string browser_dir = "revrender/assets/models";
+            static std::string browser_selected;
+            static bool open_model_browser = false;
             ImGui::InputText("Entity Name", name_buf, IM_ARRAYSIZE(name_buf));
             ImGui::InputText("File Path", path_buf, IM_ARRAYSIZE(path_buf));
 
-            ImGui::Separator();
+            ImGui::SameLine();
+            if (ImGui::Button("Browse...")) {
+                open_model_browser = true;
+            }
+
+            if (open_model_browser) {
+                ImGui::Separator();
+                ImGui::Text("Dir: %s", browser_dir.c_str());
+
+                if (ImGui::Button(".. (Up)")) {
+                    fs::path parent = fs::path(browser_dir).parent_path();
+                    if (!parent.empty()) browser_dir = parent.string();
+                }
+
+                ImGui::BeginChild("FileList", ImVec2(480, 220), true);
+                if (fs::exists(browser_dir) && fs::is_directory(browser_dir)) {
+                    for (const auto& entry : fs::directory_iterator(browser_dir)) {
+                        const auto& p = entry.path();
+                        std::string name = p.filename().string();
+
+                        if (entry.is_directory()) {
+                            if (ImGui::Selectable(("[DIR] " + name).c_str(), false)) {
+                                browser_dir = p.string();
+                            }
+                        } else {
+                            std::string ext = p.extension().string();
+                            if (ext != ".obj" && ext != ".gltf" && ext != ".glb" && ext != ".fbx") continue;
+
+                            if (ImGui::Selectable(name.c_str(), browser_selected == p.string())) {
+                                browser_selected = p.string();
+                                std::strncpy(path_buf, browser_selected.c_str(), sizeof(path_buf) - 1);
+                                path_buf[sizeof(path_buf) - 1] = '\0';
+                            }
+                        }
+                    }
+                }
+                ImGui::EndChild();
+
+                if (ImGui::Button("Done")) {
+                    open_model_browser = false;
+                }
+                ImGui::Separator();
+            }
 
             if (ImGui::Button("Load", ImVec2(120, 0))) {
                 Entity new_model = _scene.create_3d_model(
@@ -766,25 +878,31 @@ void SandboxLayer::drawSceneHierarchyPanel(){
 
             ImGui::EndPopup();
         }
-
+        entt::entity entity_to_delete = entt::null;
         auto view = _scene.get_registry().view<TagComponent>();
         for(auto entityID : view){
             auto& tag = view.get<TagComponent>(entityID);
             bool isSelected = (_selected_entity_id == entityID);
+            ImGui::PushID(static_cast<int>(entityID));
             if(ImGui::Selectable(tag._tag.c_str(), isSelected)){
                 _selected_entity_id = entityID;
             }
 
-            if(ImGui::BeginPopupContextItem()){
-                if(ImGui::BeginPopup("Delete Entity")){
-                    if (_selected_entity_id == entityID) {
-                        _selected_entity_id = entt::null;
-                    }
-
-                    _scene.get_registry().destroy(entityID);
+            if (ImGui::BeginPopupContextItem()) {
+                if (ImGui::MenuItem("Delete Entity")) {
+                    entity_to_delete = entityID;
                 }
                 ImGui::EndPopup();
             }
+            ImGui::PopID();
+        }
+
+        if(entity_to_delete != entt::null){
+            if (_selected_entity_id == entity_to_delete) {
+                _selected_entity_id = entt::null;
+            }
+            _scene.get_registry().destroy(entity_to_delete);
+            _render_system.SetVoxelizationDirty(); // force VXGI to clear the deleted mesh
         }
     ImGui::End();
 }
