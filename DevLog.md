@@ -235,3 +235,8 @@ So I'm calling it a night. (12 AM right now). VXGI is done. The renderer now als
 1. Optimization... (Right now it runs on my iGPU at like 35fps at approximately 720p viewport resolution. Voxelization Resolution = 256 and the grid min and max being default at (-10, -10, -10) and (10, 10, 10));
 2. Specular Cone Tracing for reflections
 Tomorrow's gonna be a big day for me. I never thought I'd take this project this far!!!
+
+
+### 27 December, 2026 [4:05 P.M.]
+ALRIGHT SO IT'S FINALLY DONE!!!
+Works on my igpu at surprisingly good performance. Man I can't wait to update the readme with the screenshots for this. I am PUMPED!!!

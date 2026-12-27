@@ -191,6 +191,43 @@ vec4 traceCone(vec3 origin, vec3 dir, float aperture, float maxDist){
     return vec4(accColor, accAlpha);
 }
 
+vec4 traceSpecularCone(vec3 worldPos, vec3 normal, vec3 viewDir, float roughness){
+    vec3 worldSize = (u_GridMax - u_GridMin);
+    float maxExtent = max(worldSize.x, max(worldSize.y, worldSize.z));
+    float voxelSize = maxExtent / float(u_VoxelResolution);
+
+    vec3 R = normalize(reflect(-viewDir, normal));
+
+    float aperture = tan(clamp(roughness, 0.04, 1.0) * (PI / 4));
+
+    float dist = voxelSize * 2.0;
+    vec3 origin = worldPos + normal * (voxelSize * 1.5);
+
+    vec4 acc = vec4(0.0);
+    const float maxDist = maxExtent * 0.75;
+
+    while(dist < maxDist && acc.a < 0.99){
+        vec3 samplePos = origin + R * dist;
+        vec3 uvw = (samplePos - u_GridMin) / worldSize;
+
+        // if the cone leaves the voxel grid, just quit
+        if(any(lessThan(uvw, vec3(0.0))) || any(greaterThan(uvw, vec3(1.0)))){
+            break;
+        }
+
+        float diameter = max(voxelSize, 2.0 * aperture * dist);
+        float mipLevel = clamp(log2(diameter/voxelSize), 0.0, 6.0);
+
+        vec4 voxelSample = textureLod(u_RadianceGrid, uvw, mipLevel);
+        float weight = (1.0 - acc.a);
+        acc.rgb += weight * voxelSample.rgb;
+        acc.a   += weight * voxelSample.a;
+
+        dist += max(diameter * 0.5, voxelSize * 0.75);
+    }
+    return acc;
+}
+
 vec3 calcIndirectDiffuse(vec3 fragPos, vec3 N, vec3 albedo){
     // Build orthonormal basis around N
     // Man I studied this in college in a course called MFAIDS (Mathematical Foundation for AI and DS). Such a bullshit course istg
@@ -244,10 +281,11 @@ vec3 calc_spot_light(SpotLight light, vec3 N, vec3 fragPos, vec3 V, vec3 albedo,
 vec3 calc_directional_light(DirectionalLight light, vec3 N, vec3 fragPos, vec3 V, vec3 albedo, float roughness, float metalness);
 vec3 calc_point_light(PointLight light, int lightIndex, vec3 N, vec3 fragPos, vec3 V, vec3 albedo, float roughness, float metalness);
 
-vec3 calc_environment_reflection(samplerCube env_cmap, vec3 normal, vec3 fragpos, vec3 camerapos){
+vec3 calc_environment_reflection(samplerCube env_cmap, vec3 normal, vec3 fragpos, vec3 camerapos, float roughness){
     vec3 I = normalize(fragpos - camerapos);
     vec3 R = reflect(I, normalize(normal));
-    vec3 reflectColor = texture(env_cmap, R).rgb;
+    float skyMip = roughness * 6.0;
+    vec3 reflectColor = textureLod(env_cmap, R, skyMip).rgb;
     return reflectColor;
 }
 
@@ -266,8 +304,8 @@ void main() {
     vec3 fragPos = texture(gPosition, u_TexCoords).rgb;
 
     vec4 albedoMetal = texture(gAlbedoSpec, u_TexCoords);
-    vec3 albedo      = pow(albedoMetal.rgb, vec3(2.2)); // remove pow() if loaded as GL_SRGB_ALPHA
-    float metalness  = albedoMetal.a;
+    vec3 albedo = pow(albedoMetal.rgb, vec3(2.2)); // remove pow() if loaded as GL_SRGB_ALPHA
+    float metalness = albedoMetal.a;
 
     vec3 V = normalize(u_ViewPosition - fragPos);
     vec3 result = vec3(0.0);
@@ -285,10 +323,22 @@ void main() {
     }
 
     result += calc_directional_light(u_DirectionalLight, N, fragPos, V, albedo, roughness, metalness);
-    vec3 reflectionColor = calc_environment_reflection(u_Skybox, N, fragPos, u_ViewPosition);
-    vec3 F = fresnelSchlick(max(dot(N, V), 0.0), mix(vec3(0.04), albedo, metalness));
+    // vec3 reflectionColor = calc_environment_reflection(u_Skybox, N, fragPos, u_ViewPosition);
+    // vec3 F = fresnelSchlick(max(dot(N, V), 0.0), mix(vec3(0.04), albedo, metalness));
+
+    vec3 F0 = mix(vec3(0.04), albedo, metalness);
+    vec3 kS_indirect = F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 5.0);
     vec3 indirectDiffuse = calcIndirectDiffuse(fragPos, N, albedo);
-    vec3 finalColor = result + indirectDiffuse * u_GIIntensity + reflectionColor * F * (1.0 - roughness) * 0.25;
+    vec3 indirectSpecular = vec3(0.0);
+    if(roughness < 0.85){
+        vec4 specTrace = traceSpecularCone(fragPos, N, V, roughness);
+        vec3 skyColor = calc_environment_reflection(u_Skybox, N, fragPos, u_ViewPosition, roughness);
+
+        vec3 specularColor = mix(skyColor, specTrace.rgb, clamp(specTrace.a, 0.0, 1.0));
+        float specFade = (1.0 - roughness) * (1.0 - roughness);
+        indirectSpecular = specularColor * kS_indirect * specFade * u_GIIntensity;
+    }
+    vec3 finalColor = result + indirectDiffuse * u_GIIntensity + indirectSpecular;
     // vec3 finalColor = indirectDiffuse * 5.0;
     // Tone mapping + gamma correction
     finalColor = finalColor / (finalColor + vec3(1.0));
