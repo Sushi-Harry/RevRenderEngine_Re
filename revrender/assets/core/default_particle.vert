@@ -35,3 +35,6 @@ void main(){
 
     gl_Position = uProjection * uView * vec4(worldPos, 1.0);
 }
+// void main() {
+//     gl_Position = vec4(aQuadPos * 0.5, 0.0, 1.0);
+// }

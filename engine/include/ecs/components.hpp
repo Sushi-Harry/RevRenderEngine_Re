@@ -123,7 +123,16 @@ struct PointLightComponent{
 struct PointShadowCache{
     glm::vec3 _lastPosition = {0.0F, 0.0F, 0.0F};
     float _lastFarPlane = 0.0F;
+    int _nextFace = 0;
     bool _dirty = true;
+};
+
+struct SpotShadowCache{
+    glm::vec3 _lastPosition = {0.0F, 0.0F, 0.0F};
+    glm::vec3 _lastDirection = {0.0F, 0.0F, 0.0F};
+    float _lastOuterCutoff = 0.0f;
+    glm::mat4 _lastLightSpaceMatrix{1.0f};
+    float _dirty = true;
 };
 
 struct SpotLightComponent{

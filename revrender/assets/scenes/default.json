@@ -1,7 +1,7 @@
 {
     "vxgi": {
-        "resolution": 128,
-        "intensity": 1.0,
+        "resolution": 256,
+        "intensity": 1.0829999446868896,
         "gridMin": [
             -200.0,
             -200.0,
@@ -15,16 +15,16 @@
     },
     "entities": [
         {
-            "tag": "Directional Light Object",
+            "tag": "New Particle Emitter",
             "transform": {
                 "position": [
                     0.0,
                     0.0,
-                    0.0
+                    1.7695884704589844
                 ],
                 "rotation": [
                     0.0,
-                    0.0,
+                    -0.0,
                     0.0
                 ],
                 "scale": [
@@ -33,20 +33,64 @@
                     1.0
                 ]
             },
-            "directionalLight": {
-                "enabled": false,
+            "particleSystem": {
+                "additive": false,
+                "spawnRate": 25.0,
+                "lifetime": 2.0,
+                "gravity": 2.0,
+                "startColor": [
+                    1.0,
+                    0.6000000238418579,
+                    0.10000000149011612,
+                    1.0
+                ],
+                "endColor": [
+                    0.800000011920929,
+                    0.10000000149011612,
+                    0.0,
+                    0.0
+                ]
+            }
+        },
+        {
+            "tag": "Spot Light Object",
+            "transform": {
+                "position": [
+                    0.0,
+                    0.9393399357795715,
+                    0.8706579208374023
+                ],
+                "rotation": [
+                    0.0,
+                    -0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "spotLight": {
+                "enabled": true,
+                "color": [
+                    0.6764707565307617,
+                    0.0,
+                    1.0
+                ],
                 "direction": [
                     0.0,
                     0.0,
                     -1.0
                 ],
-                "color": [
-                    1.0,
-                    1.0,
-                    1.0
-                ],
                 "ambient": 0.019999999552965164,
-                "diffuse": 1.0
+                "diffuse": 1.0,
+                "specular": 1.0,
+                "constant": 0.0860000029206276,
+                "linear": 0.00800000037997961,
+                "quadratic": 0.0,
+                "innerCutoff": 30.0,
+                "outerCutoff": 60.0
             }
         },
         {
@@ -72,7 +116,7 @@
                 "enabled": true,
                 "color": [
                     1.0,
-                    0.0,
+                    1.0,
                     1.0
                 ],
                 "direction": [
@@ -83,34 +127,81 @@
                 "ambient": 0.019999999552965164,
                 "diffuse": 1.0,
                 "specular": 1.0,
-                "constant": 1.0,
-                "linear": 0.0,
+                "constant": 0.09399999678134918,
+                "linear": 0.019999999552965164,
                 "quadratic": 0.0,
                 "innerCutoff": 30.0,
                 "outerCutoff": 60.0
             }
         },
         {
-            "tag": "flat_plane",
+            "tag": "Directional Light Object",
             "transform": {
                 "position": [
                     0.0,
-                    -5.0,
-                    -2.0
+                    0.17508263885974884,
+                    0.0
                 ],
                 "rotation": [
                     0.0,
-                    0.0,
+                    -0.0,
                     0.0
                 ],
                 "scale": [
-                    8.0,
-                    8.0,
-                    8.0
+                    1.0,
+                    1.0,
+                    1.0
                 ]
             },
-            "mesh": {
-                "path": "revrender/assets/models/ground_flat/ground.obj"
+            "directionalLight": {
+                "enabled": false,
+                "direction": [
+                    0.0,
+                    0.0,
+                    -1.0
+                ],
+                "color": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "ambient": 0.019999999552965164,
+                "diffuse": 1.0
+            }
+        },
+        {
+            "tag": "Point Light Object",
+            "transform": {
+                "position": [
+                    0.26635265350341797,
+                    1.5081571340560913,
+                    2.766768455505371
+                ],
+                "rotation": [
+                    0.0,
+                    -0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "pointLight": {
+                "enabled": true,
+                "color": [
+                    0.8676470518112183,
+                    0.03827853128314018,
+                    0.03827853128314018
+                ],
+                "ambient": 0.019999999552965164,
+                "diffuse": 1.0,
+                "specular": 1.0,
+                "constant": 0.09399999678134918,
+                "linear": 0.012000000104308128,
+                "quadratic": 0.0,
+                "farPlane": 25.0
             }
         },
         {
@@ -118,12 +209,12 @@
             "transform": {
                 "position": [
                     0.0,
-                    0.0,
-                    0.0
+                    -2.065087080001831,
+                    -3.1540451049804688
                 ],
                 "rotation": [
                     0.0,
-                    0.0,
+                    -0.0,
                     0.0
                 ],
                 "scale": [
@@ -137,41 +228,26 @@
             }
         },
         {
-            "tag": "ParticleSystem1",
+            "tag": "flat_plane",
             "transform": {
                 "position": [
                     0.0,
-                    0.0,
-                    0.0
+                    -5.187555313110352,
+                    -2.0
                 ],
                 "rotation": [
                     0.0,
-                    0.0,
+                    -0.0,
                     0.0
                 ],
                 "scale": [
-                    1.0,
-                    1.0,
-                    1.0
+                    8.0,
+                    8.0,
+                    8.0
                 ]
             },
-            "particleSystem": {
-                "additive": false,
-                "spawnRate": 3.0,
-                "lifetime": 100.0,
-                "gravity": 9.8100004196167,
-                "startColor": [
-                    1.0,
-                    1.0,
-                    1.0,
-                    1.0
-                ],
-                "endColor": [
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0
-                ]
+            "mesh": {
+                "path": "revrender/assets/models/ground_flat/ground.obj"
             }
         }
     ]

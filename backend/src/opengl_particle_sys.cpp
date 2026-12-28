@@ -3,6 +3,12 @@
 #include "../include/opengl_particle_sys.hpp"
 #include <memory>
 
+#define CHECK_GL(msg) { \
+    GLenum err; \
+    while ((err = glGetError()) != GL_NO_ERROR) \
+        std::cout << "[GL ERROR] " << msg << " -> 0x" << std::hex << err << std::dec << "\n"; \
+}
+
 std::unique_ptr<ParticleRenderer> ParticleRenderer::Create(int maxParticles){
     return std::make_unique<opengl_particle_renderer>(maxParticles);
 }
@@ -76,10 +82,14 @@ void opengl_particle_renderer::BeginParticleRendering(const Camera3D &cam){
     _particleShader->bindShader();
     _particleShader->setMat4("uProjection", cam.getProjectionMatrix());
     _particleShader->setMat4("uView", cam.getViewMatrix());
+    _particleShader->setInt("uUseTexture", 0);
 
     glBindVertexArray(_quadVAO);
     glEnable(GL_BLEND);
     glDepthMask(GL_FALSE);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_DEPTH_TEST);
 }
 
 void opengl_particle_renderer::DrawParticles(const std::vector<ParticleInstanceData> &instances, bool additive){
@@ -101,15 +111,17 @@ void opengl_particle_renderer::DrawParticles(const std::vector<ParticleInstanceD
 
     // Now the fiinal draw call
     glDrawArraysInstanced(GL_TRIANGLES, 0, 6, static_cast<GLsizei>(instances.size()));
-
 }
 
 void opengl_particle_renderer::EndParticleRendering(){
     glDepthMask(GL_TRUE);
     glDisable(GL_BLEND);
+    glEnable(GL_STENCIL_TEST);
 
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindVertexArray(0);
+    glEnable(GL_CULL_FACE);
+    glEnable(GL_DEPTH_TEST);
 }
 
 /*

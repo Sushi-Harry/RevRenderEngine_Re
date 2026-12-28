@@ -290,36 +290,44 @@ void SandboxLayer::onUpdate(float deltaTime){
     if (staticDirty || _render_system._voxelConfig._hasDynamicObjects) {
         _render_system.compactVoxels(_resource_manager);
     }
-    CHECK_GL("after compactVoxels");
     if (staticDirty) {
         _render_system.SetVoxelizationNotDirty();
     }
-    // _render_system.injectLight(_resource_manager, _scene_data);
+
+    bool hasDynamic = _render_system._voxelConfig._hasDynamicObjects;
+    bool anyShadowUpdated = staticDirty || hasDynamic;
+    bool anyLightChanged = false;
+
     // This is for directional light shadows
     if(_scene_data._directional_light._enabled){
         glm::mat4 lightSpaceMat = _render_system.CalculateLightSpaceMatrix(_scene_data._directional_light, _scene_data._camera);
-        // Shadow map Binding
-        _directional_shadow_map->BindFramebuffer();
-            GeneralRenderCalls::clear_depth_buffer_bit_only();
-            _scene_data._directional_light._light_space_matrix = lightSpaceMat;
-            _render_system.ShadowMappingRenderPass(_resource_manager, lightSpaceMat);
-        _directional_shadow_map->UnbindFramebuffer();
+        bool dirChanged = (lightSpaceMat != _scene_data._directional_light._light_space_matrix);
+        if (dirChanged || staticDirty || hasDynamic) {
+            _directional_shadow_map->BindFramebuffer();
+                GeneralRenderCalls::clear_depth_buffer_bit_only();
+                _scene_data._directional_light._light_space_matrix = lightSpaceMat;
+                _render_system.ShadowMappingRenderPass(_resource_manager, lightSpaceMat);
+            _directional_shadow_map->UnbindFramebuffer();
+            anyShadowUpdated = true;
+        }
     }
     // This loop is for the point light shadows
+    // So I'm adding somethign called "round robin times slicing" to save some cpu time
     _point_shadow_timer.Begin();
     if(!_scene_data._point_lights.empty()){
         bool bound = false;
-        for(int i = 0; i < _scene_data._point_lights.size() && i < 4; i++){
+        const int facesPerFrame = 2;
+        for (int i = 0; i < _scene_data._point_lights.size() && i < 4; i++) {
             auto& pl = _scene_data._point_lights[i];
-            if(!pl._enabled) continue;
+            if (!pl._enabled) continue;
 
             auto& cache = _render_system._point_shadow_cache[i];
             bool lightMoved = (pl._position != cache._lastPosition) || (pl._far_plane != cache._lastFarPlane);
-            bool hasDynamic = _render_system._voxelConfig._hasDynamicObjects;
 
-            if(!cache._dirty && !lightMoved &&  !staticDirty && !hasDynamic){
-                continue;
+            if (lightMoved || staticDirty || hasDynamic) {
+                cache._dirty = true;
             }
+            if (!cache._dirty) continue;
 
             if (!_render_system.AnyCasterInSphere(pl._position, pl._far_plane)) {
                 cache._dirty = false;
@@ -328,45 +336,84 @@ void SandboxLayer::onUpdate(float deltaTime){
                 continue;
             }
 
-            if(!bound){
+            if (!bound) {
                 _point_shadow_map->BindFramebuffer();
                 bound = true;
             }
 
             auto matrices = _render_system.CalculatePointLightSpaceMatrices(pl, pl._far_plane);
-            for(int face = 0; face < 6; face++){
-                _point_shadow_map->BindLayerTarget(static_cast<int>(i) * 6 + face);
+            int updated = 0;
+            while (updated < facesPerFrame && cache._dirty) {
+                int face = cache._nextFace;
+                _point_shadow_map->BindLayerTarget(i * 6 + face);
                 GeneralRenderCalls::clear_depth_buffer_bit_only();
                 _render_system.ShadowMappingRenderPass(_resource_manager, matrices[face]);
-            }
 
-            cache._lastFarPlane = pl._far_plane;
-            cache._lastPosition = pl._position;
-            cache._dirty = false;
+                cache._nextFace = (face + 1) % 6;
+                updated++;
+                if (cache._nextFace == 0) {
+                    cache._dirty = false;
+                    cache._lastFarPlane = pl._far_plane;
+                    cache._lastPosition = pl._position;
+                }
+            }
+            anyShadowUpdated = true;
         }
         if(bound){
             _point_shadow_map->UnbindFramebuffer();
         }
     }
     _point_shadow_timer.End();
+
     // This loop is for spot light shadows
-    if(!_scene_data._spot_lights.empty()){
-        _spot_shadow_map->BindFramebuffer();
-        for(int i = 0; i < _scene_data._spot_lights.size(); i++){
-            glm::mat4 lightSpaceMat = _render_system.CalculateLightSpaceMatrix(_scene_data._spot_lights[i], _scene_data._camera);
-            _scene_data._spot_lights[i]._light_space_matrix = lightSpaceMat;
+    if (!_scene_data._spot_lights.empty()) {
+        bool bound = false;
+        for (int i = 0; i < _scene_data._spot_lights.size() && i < 4; i++) {
+            auto& sl = _scene_data._spot_lights[i];
+            if (!sl._enabled) continue;
+
+            auto& cache = _render_system._spot_shadow_cache[i];
+            bool lightMoved = (sl._position != cache._lastPosition) ||
+                            (sl._direction != cache._lastDirection) ||
+                            (sl._outer_cutoff != cache._lastOuterCutoff);
+
+            if (!cache._dirty && !lightMoved && !staticDirty && !hasDynamic) {
+                sl._light_space_matrix = cache._lastLightSpaceMatrix;
+                continue;
+            }
+
+            glm::mat4 lightSpaceMat = _render_system.CalculateLightSpaceMatrix(sl, _scene_data._camera);
+            if (!bound) {
+                _spot_shadow_map->BindFramebuffer();
+                bound = true;
+            }
+
             _spot_shadow_map->BindLayerTarget(i);
-                GeneralRenderCalls::clear_depth_buffer_bit_only();
-                _render_system.ShadowMappingRenderPass(_resource_manager, lightSpaceMat);
+            GeneralRenderCalls::clear_depth_buffer_bit_only();
+            _render_system.ShadowMappingRenderPass(_resource_manager, lightSpaceMat);
+
+            cache._lastPosition = sl._position;
+            cache._lastDirection = sl._direction;
+            cache._lastOuterCutoff = sl._outer_cutoff;
+            cache._lastLightSpaceMatrix = lightSpaceMat;
+            cache._dirty = false;
+
+            sl._light_space_matrix = lightSpaceMat;
+            anyShadowUpdated = true;
         }
-        _spot_shadow_map->UnbindFramebuffer();
+
+        if (bound) {
+            _spot_shadow_map->UnbindFramebuffer();
+        }
     }
-    CHECK_GL("after shadow passes");
     _scene_data._directional_shadow_map_id = _directional_shadow_map->GetTextureID();
     _scene_data._spot_shadow_map_id = _spot_shadow_map->GetTextureID();
     _scene_data._point_shadow_map_id = _point_shadow_map->GetTextureID();
     _render_system.uploadLightsUBO(_scene_data);
-    _render_system.injectLight(_resource_manager, _scene_data);
+    // Only call injectLight when a shadow or a light source has been updated in the scene
+    if (anyShadowUpdated || anyLightChanged) {
+        _render_system.injectLight(_resource_manager, _scene_data);
+    }
 
     auto& window = Application::getInstance().getWindow();
 
@@ -386,7 +433,6 @@ void SandboxLayer::onUpdate(float deltaTime){
         GeneralRenderCalls::clear();
         GeneralRenderCalls::clear_fb_color_attchment(3, -1);
         _render_system.geometryPass(_resource_manager);
-        CHECK_GL("after geometryPass");
     _geometry_fbo->unbind();
     _geom_timer.End();
     // .====.
@@ -403,7 +449,6 @@ void SandboxLayer::onUpdate(float deltaTime){
         GeneralRenderCalls::setDepthTest(0);
         _lighting_timer.Begin();
             _render_system.lightingPass(_resource_manager, _scene_data, _use_pbr_lighting);
-            CHECK_GL("after lightingPass");
         _lighting_timer.End();
         GeneralRenderCalls::setDepthTest(1);
 
@@ -419,15 +464,12 @@ void SandboxLayer::onUpdate(float deltaTime){
             static_cast<uint32_t>(_viewport_size.x),
             static_cast<uint32_t>(_viewport_size.y)
         );
-        CHECK_GL("after blitDepthBuffer");
 
         _sbox->draw(_resource_manager, _scene_data._camera);
-        CHECK_GL("after skybox");
 
         // Debugging purposes only!!
         if(_render_system._voxelConfig._showVoxelDebug){
             _render_system.drawVoxelDebug(_resource_manager, _scene_data._camera);
-            CHECK_GL("after drawVoxelDebug");
         }
 
         // .====.
@@ -437,7 +479,6 @@ void SandboxLayer::onUpdate(float deltaTime){
         // || ASS  4 (This one's for all my particles out there man...)
         auto active_particles = _scene.get_active_particle_systems();
         _render_system.particlePass(_resource_manager, _scene_data._camera, active_particles);
-        CHECK_GL("after particlePass");
 
         _render_system.ClearRenderQueue();
     _imgui_fbo->unbind();
@@ -447,7 +488,6 @@ void SandboxLayer::onUpdate(float deltaTime){
     ctx._time = GeneralRenderCalls::get_time();
     _post_timer.Begin();
         _final_scene_texture_id = _postprocessing_system.Execute(_imgui_fbo->get_color_attachment_id(), _resource_manager, ctx);
-        CHECK_GL("after postprocessing");
     _post_timer.End();
 }
 

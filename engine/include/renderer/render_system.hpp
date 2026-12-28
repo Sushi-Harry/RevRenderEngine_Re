@@ -74,6 +74,7 @@ public:
     bool CheckStaticSceneDirty();
     VXGISettings _voxelConfig;
     std::array<PointShadowCache, 4> _point_shadow_cache;
+    std::array<SpotShadowCache, 4> _spot_shadow_cache;
 private:
     CullStats _cull_stats;
     std::shared_ptr<VertexArray> _debug_voxel_vao;

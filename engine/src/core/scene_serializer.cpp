@@ -306,8 +306,7 @@ bool SceneSerializer::Load(const std::string &filepath, Scene &scene, ResourceMa
                 props._startColor = ReadVec4(yyjson_obj_get(psObj, "startColor"), glm::vec4(1.0f));
                 props._endColor = ReadVec4(yyjson_obj_get(psObj, "endColor"), glm::vec4(0.0f));
 
-                auto shader = res_mgr.get_shader("default_particle");
-                uint32_t shaderId = shader ? shader->_id : 0;
+                uint32_t shaderId = res_mgr.load_shader("default_particle", "revrender/assets/shaders/default_particle.vert", "revrender/assets/shaders/default_particle.frag");
 
                 ParticleSystemDesc desc{
                     .name = tag,

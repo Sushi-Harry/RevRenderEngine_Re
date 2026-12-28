@@ -246,3 +246,6 @@ So I've added a scene loading and saving system. Just makes a little .json file 
 Lemme tell you about the annoying ass bug I encountered while doing all this.
 So when I finished adding all this, loading a scene on a fresh engine start would lead to non-textured objects being invisible. The problem was that the objects just weren't even making it into the gbuffer cause the fragment shader for the gbuffer was discarding all the fragments based on the alpha value. It took me 2 hours to catch that shit (Add 5 crying emojis here cause damn)
 When there's no texture being submitted to the shader, the shader just falls back to a base color vector 3 for a user defined color that can be changed via the GUI. And since it has 3 components, it doesn't have an alpha value which means that the shader was just using a 0.0 alpha value and my fragment shader was discarding all fragments with alpha values lower than 0.1 so it was just discarding every single fragment of the objects with no textures.
+
+
+ANOTHER BUG WITH THE PARTICLE SYSTEM TOOK ME 1.5HR TO FIGURE OUT. FUCKKKKKKKKKKKK

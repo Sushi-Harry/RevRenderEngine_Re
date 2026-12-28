@@ -414,7 +414,6 @@ void RenderSystem::particlePass(ResourceManager& res_mgr, const Camera3D& camera
             _particle_renderer->BeginParticleRendering(camera);
             curr_shader_id = shader_id;
         }
-
         _particle_renderer->DrawParticles(sys->GetStagingBuffer(), sys->IsAdditive());
     }
     if (curr_shader_id != std::numeric_limits<uint32_t>::max()) {
@@ -428,18 +427,14 @@ void RenderSystem::voxelizeStaticScene(ResourceManager &res_mgr, int _viewportx,
     auto _voxelShader = res_mgr.get_shader("voxelization_shader");
     GeneralRenderCalls::clearImage3D(_voxelConfig._staticTexture3D);
     GeneralRenderCalls::clearImage3D(_voxelConfig._staticNormalTexture3D);
-    CHECK_GL("clearImage3D");
     GeneralRenderCalls::beginVoxelizationPass(_voxelConfig._resolution);
-    CHECK_GL("beginVoxelizationPass");
     _voxelShader->bindShader();
-    CHECK_GL("voxelShader->bind");
     _voxelShader->setVec3("u_GridMin", _voxelConfig._gridMin);
     _voxelShader->setVec3("u_GridMax", _voxelConfig._gridMax);
     _voxelShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
 
     GeneralRenderCalls::bindImageTexture(0, _voxelConfig._staticTexture3D, ImageAccess::REV_WRITE_ONLY);
     GeneralRenderCalls::bindImageTexture(1, _voxelConfig._staticNormalTexture3D, ImageAccess::REV_WRITE_ONLY);
-    CHECK_GL("bindImageTexture write");
 
     for(const auto& call : _render_queue){
         if(call._is_dynamic) continue;
@@ -448,10 +443,8 @@ void RenderSystem::voxelizeStaticScene(ResourceManager &res_mgr, int _viewportx,
         mat.Apply(res_mgr, _voxelShader);
 
         DrawCommands::DrawIndexed(call._vao, call._idx_count);
-        CHECK_GL("DrawIndexed voxel");
     }
     GeneralRenderCalls::endVoxelizationPass(_viewportx, _viewporty);
-    CHECK_GL("end of VoxelizeStaticScene");
 }
 
 void RenderSystem::compactVoxels(ResourceManager &res_mgr){
@@ -463,25 +456,17 @@ void RenderSystem::compactVoxels(ResourceManager &res_mgr){
 
     // bind the shader and set uniforms
     compactShader->bindShader();
-    CHECK_GL("compactShader->bind");
     compactShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
 
     // Binding the 3d voxel grid (read only) and the SSBOs
     GeneralRenderCalls::bindImageTexture(0, _voxelConfig._texture3D, ImageAccess::REV_READ_ONLY);
     GeneralRenderCalls::bindImageTexture(1, _voxelConfig._normalTexture3D, ImageAccess::REV_READ_ONLY);
-    CHECK_GL("bindImageTexture read");
     _voxelConfig._voxel_ssbo->bind(1);
     _voxelConfig._voxel_counter_ssbo->bind(2);
 
     // Dispatch (ceil(resolution / 8) per axis) + barrier
     uint32_t groups = (_voxelConfig._resolution + 7) / 8;
     GeneralRenderCalls::dispatchCompute(groups, groups, groups);
-    CHECK_GL("dispatchCompute");
-    // // debug
-    // uint32_t occupiedCnt = 0;
-    // _voxelConfig._voxel_counter_ssbo->getData(&occupiedCnt, sizeof(uint32_t));
-    // _voxelConfig._occupiedCount = occupiedCnt;
-    // std::cout << "[VXGI] Occupied voxels: " << occupiedCnt << "\n";
 }
 
 void RenderSystem::SetVoxelizationDirty(){
@@ -511,7 +496,6 @@ void RenderSystem::voxelizeDynamicScene(ResourceManager &res_mgr, int _viewportx
         _voxelConfig._normalTexture3D,
         _voxelConfig._resolution
     );
-    CHECK_GL("dynamic CopyImage3D");
 
     if(!hasDynamic) return;
 
@@ -519,14 +503,12 @@ void RenderSystem::voxelizeDynamicScene(ResourceManager &res_mgr, int _viewportx
     auto voxelShader = res_mgr.get_shader("voxelization_shader");
     GeneralRenderCalls::beginVoxelizationPass(_voxelConfig._resolution);
     voxelShader->bindShader();
-    CHECK_GL("dynamic: bindShader");
 
     voxelShader->setVec3("u_GridMin", _voxelConfig._gridMin);
     voxelShader->setVec3("u_GridMax", _voxelConfig._gridMax);
     voxelShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
     GeneralRenderCalls::bindImageTexture(0, _voxelConfig._texture3D, ImageAccess::REV_WRITE_ONLY);
     GeneralRenderCalls::bindImageTexture(1, _voxelConfig._normalTexture3D, ImageAccess::REV_WRITE_ONLY);
-    CHECK_GL("dynamic: uniforms + bindImageTexture");
 
     for(const auto& call : _render_queue){
         if(!call._is_dynamic) continue;
@@ -534,10 +516,8 @@ void RenderSystem::voxelizeDynamicScene(ResourceManager &res_mgr, int _viewportx
         auto mat = res_mgr.get_material(call._material_id);
         mat.Apply(res_mgr, voxelShader);
         DrawCommands::DrawIndexed(call._vao, call._idx_count);
-        CHECK_GL("dynamic: DrawIndexed");
     }
     GeneralRenderCalls::endVoxelizationPass(_viewportx, _viewporty);
-    CHECK_GL("dynamic: endVoxelizationPass");
 }
 
 void RenderSystem::drawVoxelDebug(ResourceManager &res_mgr, const Camera3D &camera){
