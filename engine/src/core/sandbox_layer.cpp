@@ -1,6 +1,7 @@
 #include "core/sandbox_layer.hpp"
 #include "ImGuizmo.h"
 #include <filesystem>
+#include "core/scene_serializer.hpp"
 #include "events/event_dispatcher.hpp"
 #include <chrono>
 #include <unordered_set>
@@ -103,35 +104,38 @@ void SandboxLayer::onAttach(){
         ._lifetime=100.0F,
         ._gravity=9.81F
     };
+
     uint32_t _particleShaderId = _resource_manager.load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
-    _scene.create_particle_system({.name="ParticleSystem1", .position=glm::vec3(0.0F), .props=emitterProps, .shader_id=_particleShaderId, .additive=false, .max_particles=1000});
+    if(!SceneSerializer::Load("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system)){
+        _scene.create_particle_system({.name="ParticleSystem1", .position=glm::vec3(0.0F), .props=emitterProps, .shader_id=_particleShaderId, .additive=false, .max_particles=1000});
 
-    // Creating the cyborg
-    _model_id = _resource_manager.load_model("revrender/assets/models/cyborg/cyborg.obj");
-    Entity model_entity = _scene.create_entity("cyborg");
-    auto& model = model_entity.addComponent<MeshComponent>(MeshComponent{._model_id=_model_id});
-    // Creating the flat plane
-    uint32_t _flat_plane_id = _resource_manager.load_model("revrender/assets/models/ground_flat/ground.obj");
-    Entity flat_plane = _scene.create_entity("flat_plane");
-    auto& flat_plane_model = flat_plane.addComponent<MeshComponent>(MeshComponent{._model_id=_flat_plane_id});
+        // Creating the cyborg
+        _model_id = _resource_manager.load_model("revrender/assets/models/cyborg/cyborg.obj");
+        Entity model_entity = _scene.create_entity("cyborg");
+        auto& model = model_entity.addComponent<MeshComponent>(MeshComponent{._model_id=_model_id});
+        // Creating the flat plane
+        uint32_t _flat_plane_id = _resource_manager.load_model("revrender/assets/models/ground_flat/ground.obj");
+        Entity flat_plane = _scene.create_entity("flat_plane");
+        auto& flat_plane_model = flat_plane.addComponent<MeshComponent>(MeshComponent{._model_id=_flat_plane_id});
 
-    auto& transform = flat_plane.getComponent<TransformComponent>();
-    transform.setPosition(glm::vec3(0.0F, -5.0F, -2.0F));
-    transform.setScale(glm::vec3(8.0F));
-    transform.setRotation(glm::vec3(0.0F, 0.0F, 0.0F));
+        auto& transform = flat_plane.getComponent<TransformComponent>();
+        transform.setPosition(glm::vec3(0.0F, -5.0F, -2.0F));
+        transform.setScale(glm::vec3(8.0F));
+        transform.setRotation(glm::vec3(0.0F, 0.0F, 0.0F));
 
-    Entity s_light = _scene.create_spot_light();
-    auto& light_comp = s_light.getComponent<SpotLightComponent>();
-    light_comp._position = { 0.0,6.0, 6.0};
-    light_comp._direction = {0.0, -1.0, -1.0};
-    light_comp._color = {1.0, 0.0, 1.0};
-    _scene_data._spot_lights.push_back(light_comp);
+        Entity s_light = _scene.create_spot_light();
+        auto& light_comp = s_light.getComponent<SpotLightComponent>();
+        light_comp._position = { 0.0,6.0, 6.0};
+        light_comp._direction = {0.0, -1.0, -1.0};
+        light_comp._color = {1.0, 0.0, 1.0};
+        _scene_data._spot_lights.push_back(light_comp);
 
-    Entity d_light = _scene.create_directional_light();
-    auto& dirLight = d_light.getComponent<DirectionalLightComponent>();
-    dirLight._direction = glm::normalize(glm::vec3(0.0f, -1.0f, -1.0f));
-    dirLight._enabled = false;
-    _scene_data._directional_light = dirLight;
+        Entity d_light = _scene.create_directional_light();
+        auto& dirLight = d_light.getComponent<DirectionalLightComponent>();
+        dirLight._direction = glm::normalize(glm::vec3(0.0f, -1.0f, -1.0f));
+        dirLight._enabled = false;
+        _scene_data._directional_light = dirLight;
+    }
 
     // Testing skybox
     _sbox = new Skybox(_resource_manager, "skybox_1", {
@@ -732,6 +736,15 @@ void SandboxLayer::drawInspector(){
 
 void SandboxLayer::drawSceneHierarchyPanel(){
     ImGui::Begin("Scene Hierarchy");
+        if (ImGui::Button("Save Scene")) {
+            SceneSerializer::Save("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system._voxelConfig);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Load Scene")) {
+            _selected_entity_id = entt::null;
+            SceneSerializer::Load("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system);
+            for (auto& c : _render_system._point_shadow_cache) c._dirty = true;
+        }
 
         static bool open_model_menu = false;
         static bool open_particle_menu = false;

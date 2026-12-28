@@ -240,3 +240,9 @@ Tomorrow's gonna be a big day for me. I never thought I'd take this project this
 ### 27 December, 2026 [4:05 P.M.]
 ALRIGHT SO IT'S FINALLY DONE!!!
 Works on my igpu at surprisingly good performance. Man I can't wait to update the readme with the screenshots for this. I am PUMPED!!!
+
+### 28 December, 2026 [3:06 P.M.]
+So I've added a scene loading and saving system. Just makes a little .json file called default.json for now (in the revrender/assets/scenes/ directory)
+Lemme tell you about the annoying ass bug I encountered while doing all this.
+So when I finished adding all this, loading a scene on a fresh engine start would lead to non-textured objects being invisible. The problem was that the objects just weren't even making it into the gbuffer cause the fragment shader for the gbuffer was discarding all the fragments based on the alpha value. It took me 2 hours to catch that shit (Add 5 crying emojis here cause damn)
+When there's no texture being submitted to the shader, the shader just falls back to a base color vector 3 for a user defined color that can be changed via the GUI. And since it has 3 components, it doesn't have an alpha value which means that the shader was just using a 0.0 alpha value and my fragment shader was discarding all fragments with alpha values lower than 0.1 so it was just discarding every single fragment of the objects with no textures.

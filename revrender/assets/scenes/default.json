@@ -1,0 +1,178 @@
+{
+    "vxgi": {
+        "resolution": 128,
+        "intensity": 1.0,
+        "gridMin": [
+            -200.0,
+            -200.0,
+            -200.0
+        ],
+        "gridMax": [
+            200.0,
+            200.0,
+            200.0
+        ]
+    },
+    "entities": [
+        {
+            "tag": "Directional Light Object",
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "directionalLight": {
+                "enabled": false,
+                "direction": [
+                    0.0,
+                    0.0,
+                    -1.0
+                ],
+                "color": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "ambient": 0.019999999552965164,
+                "diffuse": 1.0
+            }
+        },
+        {
+            "tag": "Spot Light Object",
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "spotLight": {
+                "enabled": true,
+                "color": [
+                    1.0,
+                    0.0,
+                    1.0
+                ],
+                "direction": [
+                    0.0,
+                    0.0,
+                    -1.0
+                ],
+                "ambient": 0.019999999552965164,
+                "diffuse": 1.0,
+                "specular": 1.0,
+                "constant": 1.0,
+                "linear": 0.0,
+                "quadratic": 0.0,
+                "innerCutoff": 30.0,
+                "outerCutoff": 60.0
+            }
+        },
+        {
+            "tag": "flat_plane",
+            "transform": {
+                "position": [
+                    0.0,
+                    -5.0,
+                    -2.0
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    8.0,
+                    8.0,
+                    8.0
+                ]
+            },
+            "mesh": {
+                "path": "revrender/assets/models/ground_flat/ground.obj"
+            }
+        },
+        {
+            "tag": "cyborg",
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "mesh": {
+                "path": "revrender/assets/models/cyborg/cyborg.obj"
+            }
+        },
+        {
+            "tag": "ParticleSystem1",
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "rotation": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "particleSystem": {
+                "additive": false,
+                "spawnRate": 3.0,
+                "lifetime": 100.0,
+                "gravity": 9.8100004196167,
+                "startColor": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "endColor": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            }
+        }
+    ]
+}

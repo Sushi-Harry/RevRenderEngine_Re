@@ -16,6 +16,27 @@ struct CullStats{
     uint32_t _shadow_culled = 0;
 };
 
+struct VXGISettings{
+    int _resolution = 64;
+    glm::vec3 _gridMin = glm::vec3(-10.0F);
+    glm::vec3 _gridMax = glm::vec3(10.0F);
+    uint32_t _texture3D = 0;
+    uint32_t _staticTexture3D = 0;
+    uint32_t _normalTexture3D = 0;
+    uint32_t _staticNormalTexture3D = 0;
+    uint32_t _radianceTexture3D = 0;
+    uint32_t _occupiedCount = 0;
+    bool _showVoxelDebug = false;
+    float _GIIntensity = 1.0F;
+    size_t _lastStaticHash = 0;
+    // A flag for when the scene's static geometry moves
+    bool _dirty = true;
+    bool _hasDynamicObjects = false;
+    std::shared_ptr<ShaderStorageBuffer> _voxel_ssbo;
+    std::shared_ptr<ShaderStorageBuffer> _voxel_counter_ssbo;
+    std::shared_ptr<DispatchIndirectBuffer> _dispatch_indirect_buffer;
+};
+
 class RenderSystem {
 public:
     void Init();
@@ -51,27 +72,6 @@ public:
     void SetVoxelizationDirty();
     void SetVoxelizationNotDirty() { _voxelConfig._dirty = false; }
     bool CheckStaticSceneDirty();
-
-    struct VXGISettings{
-        int _resolution = 64;
-        glm::vec3 _gridMin = glm::vec3(-10.0F);
-        glm::vec3 _gridMax = glm::vec3(10.0F);
-        uint32_t _texture3D = 0;
-        uint32_t _staticTexture3D = 0;
-        uint32_t _normalTexture3D = 0;
-        uint32_t _staticNormalTexture3D = 0;
-        uint32_t _radianceTexture3D = 0;
-        uint32_t _occupiedCount = 0;
-        bool _showVoxelDebug = false;
-        float _GIIntensity = 1.0F;
-        size_t _lastStaticHash = 0;
-        // A flag for when the scene's static geometry moves
-        bool _dirty = true;
-        bool _hasDynamicObjects = false;
-        std::shared_ptr<ShaderStorageBuffer> _voxel_ssbo;
-        std::shared_ptr<ShaderStorageBuffer> _voxel_counter_ssbo;
-        std::shared_ptr<DispatchIndirectBuffer> _dispatch_indirect_buffer;
-    };
     VXGISettings _voxelConfig;
     std::array<PointShadowCache, 4> _point_shadow_cache;
 private:

@@ -30,12 +30,10 @@ uniform int u_EntityID;
 uniform int u_IsDynamic; // 0.0 = static, 1.0 = dynamic
 
 void main(){
-    vec4 diffuseTexColor = texture(u_Material._texture_diffuse, FragTexCoords);
+    vec4 diffuseTexColor = u_Material._has_diffuse_map != 0? texture(u_Material._texture_diffuse, FragTexCoords) : vec4(u_Material._base_color, 1.0);
     if (diffuseTexColor.a < 0.1) discard;
 
-    vec3 albedo = u_Material._has_diffuse_map != 0
-       ? texture(u_Material._texture_diffuse, FragTexCoords).rgb
-       : u_Material._base_color;
+    vec3 albedo = diffuseTexColor.rgb;
 
     float roughness = (u_Material._has_roughness_map != 0)
         ? texture(u_Material._texture_roughness, FragTexCoords).r
