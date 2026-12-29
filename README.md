@@ -29,3 +29,6 @@ And the last one didn't really use vcs. Was being developed on my machine locall
 
 #### Cubemap Reflections
 <img src="DemonstrationPictures/cubemap_reflection.jpeg" alt="Cubemap Reflections" width="600"/>
+
+### Voxel Based Global Illumination
+<img src="DemonstrationPictures/SideBySide.png" alt="Blinn Phong vs VXGI" width="600"/>
