@@ -1,6 +1,9 @@
 #pragma once
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <vector>
 #include "glad/glad.h"
 
 enum TextureSlots : uint32_t {
@@ -33,4 +36,23 @@ enum ImageAccess {
 // This function generates a random float in the range [-1.0F, 1.0F]
 static float RandomFloat(){
     return ((static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX)) * 2.0F) - 1.0F;
+}
+
+static std::vector<std::string> ResolveSkyboxFaces(const std::string& folderPath) {
+    const std::vector<std::string> faceNames = {
+        "right", "left", "top", "bottom", "back", "front"
+    };
+    const std::vector<std::string> exts = { ".jpg", ".png", ".jpeg", ".bmp", ".tga" };
+
+    std::vector<std::string> result;
+    for (const auto& face : faceNames) {
+        for (const auto& ext : exts) {
+            std::filesystem::path candidate = std::filesystem::path(folderPath) / (face + ext);
+            if (std::filesystem::exists(candidate)) {
+                result.push_back(candidate.string());
+                break;
+            }
+        }
+    }
+    return result; // check result.size() == 6 before loading
 }

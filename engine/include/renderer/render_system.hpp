@@ -73,6 +73,7 @@ public:
     void SetVoxelizationNotDirty() { _voxelConfig._dirty = false; }
     bool CheckStaticSceneDirty();
     VXGISettings _voxelConfig;
+
     std::array<PointShadowCache, 4> _point_shadow_cache;
     std::array<SpotShadowCache, 4> _spot_shadow_cache;
 private:

@@ -71,7 +71,7 @@ namespace {
     }
 }
 
-bool SceneSerializer::Save(const std::string &filepath, Scene &scene, const ResourceManager &res_mgr, const VXGISettings& vxgiConfig){
+bool SceneSerializer::Save(const std::string &filepath, Scene &scene, const ResourceManager &res_mgr, const VXGISettings& vxgiConfig, const Skybox* skybox){
     yyjson_mut_doc* doc = yyjson_mut_doc_new(nullptr);
     yyjson_mut_val* root = yyjson_mut_obj(doc);
     yyjson_mut_doc_set_root(doc, root);
@@ -82,6 +82,10 @@ bool SceneSerializer::Save(const std::string &filepath, Scene &scene, const Reso
     yyjson_mut_obj_add_val(doc, vxgi, "gridMin", WriteVec3(doc, vxgiConfig._gridMin));
     yyjson_mut_obj_add_val(doc, vxgi, "gridMax", WriteVec3(doc, vxgiConfig._gridMax));
     yyjson_mut_obj_add_val(doc, root, "vxgi", vxgi);
+
+    if (skybox && !skybox->_name.empty()) {
+        yyjson_mut_obj_add_str(doc, root, "skybox", skybox->_name.c_str());
+    }
 
     yyjson_mut_val* entitiesArr = yyjson_mut_arr(doc);
     auto& reg = scene.get_registry();
@@ -112,6 +116,23 @@ bool SceneSerializer::Save(const std::string &filepath, Scene &scene, const Reso
             if (!mdl._path.empty()) {
                 yyjson_mut_val* mObj = yyjson_mut_obj(doc);
                 yyjson_mut_obj_add_str(doc, mObj, "path", mdl._path.c_str());
+
+                yyjson_mut_val* matsArr = yyjson_mut_arr(doc);
+                for (uint32_t matId : mdl._material_ids) {
+                    const auto& mat = res_mgr.get_material(matId);
+                    yyjson_mut_val* matObj = yyjson_mut_obj(doc);
+
+                    yyjson_mut_obj_add_val(doc, matObj, "baseColor", WriteVec3(doc, mat._base_color));
+                    yyjson_mut_obj_add_real(doc, matObj, "roughness", mat._roughness);
+                    yyjson_mut_obj_add_real(doc, matObj, "metalness", mat._metalness);
+                    yyjson_mut_obj_add_bool(doc, matObj, "hasDiffuseMap", mat._has_diffuse_map);
+                    yyjson_mut_obj_add_bool(doc, matObj, "hasRoughnessMap", mat._has_roughness_map);
+                    yyjson_mut_obj_add_bool(doc, matObj, "hasMetalnessMap", mat._has_metalness_map);
+
+                    yyjson_mut_arr_append(matsArr, matObj);
+                }
+                yyjson_mut_obj_add_val(doc, mObj, "materials", matsArr);
+
                 yyjson_mut_obj_add_val(doc, eObj, "mesh", mObj);
             }
         }
@@ -198,7 +219,7 @@ bool SceneSerializer::Save(const std::string &filepath, Scene &scene, const Reso
     return ok;
 }
 
-bool SceneSerializer::Load(const std::string &filepath, Scene &scene, ResourceManager &res_mgr, RenderSystem &renderSystem){
+bool SceneSerializer::Load(const std::string &filepath, Scene &scene, ResourceManager &res_mgr, RenderSystem &renderSystem, Skybox* skybox){
     yyjson_read_err err;
     yyjson_doc* doc = yyjson_read_file(filepath.c_str(), 0, nullptr, &err);
     if (!doc) {
@@ -228,6 +249,18 @@ bool SceneSerializer::Load(const std::string &filepath, Scene &scene, ResourceMa
         // cfg._dirty = true;
     }
 
+    // Skybox
+    if (skybox) {
+        std::string skyboxName = ReadStr(root, "skybox");
+        if (!skyboxName.empty()) {
+            std::filesystem::path folder = std::filesystem::path("revrender/assets/skybox") / skyboxName;
+            auto faces = ResolveSkyboxFaces(folder); // put ResolveSkyboxFaces in a shared header or anonymous namespace
+            if (faces.size() == 6) {
+                skybox->setCubemap(res_mgr, skyboxName, faces);
+            }
+        }
+    }
+
     // 2. Entities
     yyjson_val* entitiesArr = yyjson_obj_get(root, "entities");
     if (entitiesArr && yyjson_is_arr(entitiesArr)) {
@@ -251,6 +284,24 @@ bool SceneSerializer::Load(const std::string &filepath, Scene &scene, ResourceMa
                 if (!path.empty()) {
                     uint32_t modelId = res_mgr.load_model(path);
                     ent.addComponent<MeshComponent>(MeshComponent{._model_id = modelId});
+
+                    yyjson_val* matsArr = yyjson_obj_get(mObj, "materials");
+                    if (matsArr && yyjson_is_arr(matsArr)) {
+                        auto& mdl = res_mgr.get_model(modelId);
+                        size_t idx, max;
+                        yyjson_val* matObj;
+                        yyjson_arr_foreach(matsArr, idx, max, matObj) {
+                            if (idx >= mdl._material_ids.size()) break;
+
+                            auto& mat = res_mgr.get_material_mutable(mdl._material_ids[idx]);
+                            mat._base_color = ReadVec3(yyjson_obj_get(matObj, "baseColor"), mat._base_color);
+                            mat._roughness = ReadFloat(matObj, "roughness", mat._roughness);
+                            mat._metalness = ReadFloat(matObj, "metalness", mat._metalness);
+                            mat._has_diffuse_map = ReadBool(matObj, "hasDiffuseMap", mat._has_diffuse_map);
+                            mat._has_roughness_map = ReadBool(matObj, "hasRoughnessMap", mat._has_roughness_map);
+                            mat._has_metalness_map = ReadBool(matObj, "hasMetalnessMap", mat._has_metalness_map);
+                        }
+                    }
                 }
             }
 
@@ -306,7 +357,7 @@ bool SceneSerializer::Load(const std::string &filepath, Scene &scene, ResourceMa
                 props._startColor = ReadVec4(yyjson_obj_get(psObj, "startColor"), glm::vec4(1.0f));
                 props._endColor = ReadVec4(yyjson_obj_get(psObj, "endColor"), glm::vec4(0.0f));
 
-                uint32_t shaderId = res_mgr.load_shader("default_particle", "revrender/assets/shaders/default_particle.vert", "revrender/assets/shaders/default_particle.frag");
+                uint32_t shaderId = res_mgr.load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
 
                 ParticleSystemDesc desc{
                     .name = tag,

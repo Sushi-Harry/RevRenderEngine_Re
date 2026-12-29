@@ -65,3 +65,12 @@ void Skybox::draw(ResourceManager& res_mgr, const Camera3D& cam, const std::stri
     glDepthMask(GL_TRUE);
     glEnable(GL_CULL_FACE);
 }
+
+void Skybox::setCubemap(ResourceManager& res_mgr, const std::string& name, const std::vector<std::string>& faces_paths) {
+    if (faces_paths.size() != 6) {
+        std::cerr << "[Skybox] Expected 6 faces for '" << name << "', got " << faces_paths.size() << "\n";
+        return;
+    }
+    _name = name;
+    _cubemap_id = res_mgr.load_cubemap(name, faces_paths); // use whatever method your constructor calls
+}

@@ -17,7 +17,7 @@ Cubemap::Cubemap(const std::vector<std::string>& faces){
         return;
     }
     glTextureStorage2D(_id, 1, GL_RGB8, width, height);
-    glTextureSubImage3D(_id, 0, 0, 0, 0, width, width, 1, GL_RGB, GL_UNSIGNED_BYTE, data);
+    glTextureSubImage3D(_id, 0, 0, 0, 0, width, height, 1, GL_RGB, GL_UNSIGNED_BYTE, data);
     stbi_image_free(data);
 
     for(int i = 1; i < faces.size(); i++){

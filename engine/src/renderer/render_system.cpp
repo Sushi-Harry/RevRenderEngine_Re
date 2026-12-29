@@ -8,6 +8,7 @@
 #include "renderer/culling.hpp"
 #include "renderer/ssbo.hpp"
 #include <cstring>
+#include <filesystem>
 #include "renderer/dispatch_indirect_buffer.hpp"
 
 #define CHECK_GL(msg) { \

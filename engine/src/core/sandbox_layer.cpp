@@ -105,8 +105,16 @@ void SandboxLayer::onAttach(){
         ._gravity=9.81F
     };
 
+    _sbox = new Skybox(_resource_manager, "basicDay", {
+        "revrender/assets/skybox/basicDay/right.jpg",
+        "revrender/assets/skybox/basicDay/left.jpg",
+        "revrender/assets/skybox/basicDay/top.jpg",
+        "revrender/assets/skybox/basicDay/bottom.jpg",
+        "revrender/assets/skybox/basicDay/back.jpg",
+        "revrender/assets/skybox/basicDay/front.jpg"
+    });
     uint32_t _particleShaderId = _resource_manager.load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
-    if(!SceneSerializer::Load("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system)){
+    if(!SceneSerializer::Load("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system, _sbox)){
         _scene.create_particle_system({.name="ParticleSystem1", .position=glm::vec3(0.0F), .props=emitterProps, .shader_id=_particleShaderId, .additive=false, .max_particles=1000});
 
         // Creating the cyborg
@@ -136,16 +144,6 @@ void SandboxLayer::onAttach(){
         dirLight._enabled = false;
         _scene_data._directional_light = dirLight;
     }
-
-    // Testing skybox
-    _sbox = new Skybox(_resource_manager, "skybox_1", {
-        "revrender/assets/skybox/basicDay/right.jpg",
-        "revrender/assets/skybox/basicDay/left.jpg",
-        "revrender/assets/skybox/basicDay/top.jpg",
-        "revrender/assets/skybox/basicDay/bottom.jpg",
-        "revrender/assets/skybox/basicDay/back.jpg",
-        "revrender/assets/skybox/basicDay/front.jpg"
-    });
 
     // Initializing the shadowmap for directional Light
     ShadowMapSpecs dirspecs = {._type=ShadowMapType::REV_SHADOW_MAP_DIRECTIONAL, ._width=1024, ._height=1024, ._slices=1 };
@@ -627,6 +625,66 @@ void SandboxLayer::onRenderGUI() {
         }
     ImGui::End();
 
+    // .=========.
+    // ||
+    // ||=======||
+    //          ||
+    // `=========` KYBOX
+    ImGui::Begin("SKYBOX Settings");
+        static std::vector<fs::path> skybox_folders;
+        static bool scanned = false;
+        if (!scanned) {
+            const fs::path skybox_root = "revrender/assets/skybox";
+            if (fs::exists(skybox_root) && fs::is_directory(skybox_root)) {
+                for (const auto& entry : fs::directory_iterator(skybox_root)) {
+                    if (entry.is_directory()) {
+                        skybox_folders.push_back(entry.path());
+                    }
+                }
+            }
+            scanned = true;
+        }
+        const std::string current_label = _sbox ? _sbox->_name : "None";
+        if (ImGui::BeginCombo("Active Skybox", current_label.c_str())) {
+            for (const auto& folder : skybox_folders) {
+                std::string name = folder.filename().string();
+                bool is_selected = (_sbox && _sbox->_name == name);
+                if (ImGui::Selectable(name.c_str(), is_selected)) {
+                    auto faces = ResolveSkyboxFaces(folder);
+                    std::cout << "[Skybox] Clicked '" << name << "', found " << faces.size() << "/6 faces\n";
+                    if (faces.size() == 6 && _sbox) {
+                        _sbox->setCubemap(_resource_manager, name, faces);
+                    }
+                }
+                if (is_selected) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        static char custom_skybox_path[256] = "revrender/assets/skybox/";
+        ImGui::InputTextWithHint("##CustomSkybox", "revrender/assets/skybox/...", custom_skybox_path, sizeof(custom_skybox_path));
+        ImGui::SameLine();
+        if (ImGui::Button("Add Skybox")) {
+            fs::path folder(custom_skybox_path);
+            auto faces = ResolveSkyboxFaces(folder);
+            if (faces.size() == 6 && _sbox) {
+                std::string name = folder.filename().string();
+                bool exists = false;
+                for (const auto& f : skybox_folders) {
+                    if (f == folder) { exists = true; break; }
+                }
+                if (!exists) skybox_folders.push_back(folder);
+                _sbox->setCubemap(_resource_manager, name, faces);
+            } else {
+                std::cerr << "[Skybox] Folder missing required faces (right/left/top/bottom/back/front): " << folder << "\n";
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Refresh")) {
+            scanned = false;
+            skybox_folders.clear();
+        }
+    ImGui::End();
+
     ImGui::Begin("Debug");
         ImGui::Checkbox("Show Debug Voxels", &_render_system._voxelConfig._showVoxelDebug);
     ImGui::End();
@@ -777,12 +835,12 @@ void SandboxLayer::drawInspector(){
 void SandboxLayer::drawSceneHierarchyPanel(){
     ImGui::Begin("Scene Hierarchy");
         if (ImGui::Button("Save Scene")) {
-            SceneSerializer::Save("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system._voxelConfig);
+            SceneSerializer::Save("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system._voxelConfig, _sbox);
         }
         ImGui::SameLine();
         if (ImGui::Button("Load Scene")) {
             _selected_entity_id = entt::null;
-            SceneSerializer::Load("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system);
+            SceneSerializer::Load("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system, _sbox);
             for (auto& c : _render_system._point_shadow_cache) c._dirty = true;
         }
 

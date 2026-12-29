@@ -16,8 +16,9 @@ public:
     ~Skybox() = default;
 
     void draw(ResourceManager& res_mgr, const Camera3D& cam, const std::string& name = "skybox");
-
+    uint32_t getCubemapID() { return _cubemap_id; }
     std::string _name;
+    void setCubemap(ResourceManager& res_mgr, const std::string& name, const std::vector<std::string>& faces_paths);
 private:
     void draw_setup();
     std::shared_ptr<VertexArray> _vao;
