@@ -66,6 +66,8 @@ void ResourceManager::Init(){
     // Shadow Map Shader
     load_shader("shadow_map_shader", "revrender/assets/core/default_shadow_map.vert", "revrender/assets/core/default_shadow_map.frag");
     load_shader("point_shadow_map_shader", "revrender/assets/core/point_shadow_map.vert", "revrender/assets/core/point_shadow_map.frag");
+
+
     // Post Processing shaders preloading
     // Chromatic aberration shader
     load_shader("chromatic_aberration", "revrender/assets/core/postprocessing_shader/chromatic_aberration.vert", "revrender/assets/core/postprocessing_shader/chromatic_aberration.frag");
@@ -77,6 +79,9 @@ void ResourceManager::Init(){
     load_shader("filmgrain", "revrender/assets/core/postprocessing_shader/filmgrain.vert", "revrender/assets/core/postprocessing_shader/filmgrain.frag");
     // Fxaa shader
     load_shader("fxaa", "revrender/assets/core/postprocessing_shader/fxaa.vert", "revrender/assets/core/postprocessing_shader/fxaa.frag");
+    // ACES Tonemapping Shader
+    load_shader("aces", "revrender/assets/core/postprocessing_shader/aces_tonemapping.vert", "revrender/assets/core/postprocessing_shader/aces_tonemapping.frag");
+
 
     // Loading the shader for G-Buffer
     load_shader("geometry_buffer", "revrender/assets/core/default_gshader.vert", "revrender/assets/core/default_gshader.frag");

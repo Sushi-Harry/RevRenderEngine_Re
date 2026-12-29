@@ -71,7 +71,7 @@ namespace {
     }
 }
 
-bool SceneSerializer::Save(const std::string &filepath, Scene &scene, const ResourceManager &res_mgr, const VXGISettings& vxgiConfig, const Skybox* skybox){
+bool SceneSerializer::Save(const std::string &filepath, Scene &scene, const ResourceManager &res_mgr, const VXGISettings& vxgiConfig, const Skybox* skybox, const PostProcessingSystem* pp_sys){
     yyjson_mut_doc* doc = yyjson_mut_doc_new(nullptr);
     yyjson_mut_val* root = yyjson_mut_obj(doc);
     yyjson_mut_doc_set_root(doc, root);
@@ -202,6 +202,18 @@ bool SceneSerializer::Save(const std::string &filepath, Scene &scene, const Reso
 
     yyjson_mut_obj_add_val(doc, root, "entities", entitiesArr);
 
+    // Post Processing Shit
+    if (pp_sys) {
+        yyjson_mut_val* ppObj = yyjson_mut_obj(doc);
+        for (const auto& effect : pp_sys->getEffects()) {
+            yyjson_mut_val* eObj = yyjson_mut_obj(doc);
+            yyjson_mut_obj_add_bool(doc, eObj, "enabled", effect->isEnabled());
+            effect->Serialize(doc, eObj);
+            yyjson_mut_obj_add_val(doc, ppObj, effect->getName().c_str(), eObj);
+        }
+        yyjson_mut_obj_add_val(doc, root, "postProcessing", ppObj);
+    }
+
     // Ensure parent directory exists
     std::filesystem::path p(filepath);
     if (p.has_parent_path()) {
@@ -219,7 +231,7 @@ bool SceneSerializer::Save(const std::string &filepath, Scene &scene, const Reso
     return ok;
 }
 
-bool SceneSerializer::Load(const std::string &filepath, Scene &scene, ResourceManager &res_mgr, RenderSystem &renderSystem, Skybox* skybox){
+bool SceneSerializer::Load(const std::string &filepath, Scene &scene, ResourceManager &res_mgr, RenderSystem &renderSystem, Skybox* skybox, PostProcessingSystem* pp_sys){
     yyjson_read_err err;
     yyjson_doc* doc = yyjson_read_file(filepath.c_str(), 0, nullptr, &err);
     if (!doc) {
@@ -373,6 +385,19 @@ bool SceneSerializer::Load(const std::string &filepath, Scene &scene, ResourceMa
         }
         renderSystem._voxelConfig._dirty = true;
         for (auto& c : renderSystem._point_shadow_cache) c._dirty = true;
+    }
+
+    // Last. Post Processing Shit
+    if (pp_sys) {
+        if (yyjson_val* ppObj = yyjson_obj_get(root, "postProcessing")) {
+            for (const auto& effect : pp_sys->getEffects()) {
+                if (yyjson_val* eObj = yyjson_obj_get(ppObj, effect->getName().c_str())) {
+                    if (ReadBool(eObj, "enabled", false)) effect->Enable();
+                    else effect->Disable();
+                    effect->Deserialize(eObj);
+                }
+            }
+        }
     }
 
     yyjson_doc_free(doc);

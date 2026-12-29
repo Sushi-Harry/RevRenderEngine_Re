@@ -6,6 +6,10 @@
 #include <cstdint>
 #include <iostream>
 
+struct yyjson_mut_doc;
+struct yyjson_mut_val;
+struct yyjson_val;
+
 class PostProcessingEffect;
 
 struct PostProcessingContext{
@@ -39,6 +43,10 @@ public:
 
     virtual void onRenderGUI() = 0;
 
+    // For writing settings to default.json
+    virtual void Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const {}
+    virtual void Deserialize(yyjson_val* obj) {}
+
     const std::string& getName() const { return _name; }
     bool isEnabled() const { return _is_enabled; }
     void Enable() { _is_enabled = true; }
@@ -56,6 +64,9 @@ public:
     void Render(ResourceManager& res_mgr, uint32_t source_texture_id, std::shared_ptr<Framebuffer> dest_fbo, const PostProcessingContext& ctx) override;
     void onRenderGUI() override;
 
+    void Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const override;
+    void Deserialize(yyjson_val* obj) override;
+
 private:
     float _intensity = 0.0F;
 
@@ -68,6 +79,9 @@ public:
     void Render(ResourceManager& res_mgr, uint32_t source_texture_id, std::shared_ptr<Framebuffer> dest_fbo, const PostProcessingContext& ctx) override;
     void onRenderGUI() override;
 
+    void Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const override;
+    void Deserialize(yyjson_val* obj) override;
+
 private:
     float _block_size = 8.0F;
 };
@@ -78,6 +92,9 @@ public:
     CRT() : PostProcessingEffect("crt"), _intensity(0.2F), _line_count(1000.0F) {}
     void Render(ResourceManager& res_mgr, uint32_t source_texture_id, std::shared_ptr<Framebuffer> dest_fbo, const PostProcessingContext& ctx) override;
     void onRenderGUI() override;
+
+    void Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const override;
+    void Deserialize(yyjson_val* obj) override;
 
 private:
     float _line_count;
@@ -90,6 +107,9 @@ public:
     FilmGrain() : PostProcessingEffect("filmgrain"), _intensity(0.5F) {}
     void Render(ResourceManager& res_mgr, uint32_t source_texture_id, std::shared_ptr<Framebuffer> dest_fbo, const PostProcessingContext& ctx) override;
     void onRenderGUI() override;
+
+    void Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const override;
+    void Deserialize(yyjson_val* obj) override;
 private:
     float _intensity;
 
@@ -101,6 +121,20 @@ public:
     FXAA() : PostProcessingEffect("fxaa") {}
     void Render(ResourceManager& res_mgr, uint32_t source_texture_id, std::shared_ptr<Framebuffer> dest_fbo, const PostProcessingContext& ctx) override;
     void onRenderGUI() override;
-private:
 
+    void Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const override;
+    void Deserialize(yyjson_val* obj) override;
+
+};
+
+class ACESTonemapping : public PostProcessingEffect {
+public:
+    ACESTonemapping() : PostProcessingEffect("aces"), _exposure(1.0F) {}
+    void Render(ResourceManager& res_mgr, uint32_t source_texture_id, std::shared_ptr<Framebuffer> dest_fbo, const PostProcessingContext& ctx) override;
+    void onRenderGUI() override;
+
+    void Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const override;
+    void Deserialize(yyjson_val* obj) override;
+private:
+    float _exposure = 1.0F;
 };

@@ -69,8 +69,8 @@
             "transform": {
                 "position": [
                     0.0,
-                    -2.065087080001831,
-                    -7.906149864196777
+                    -2.1966240406036377,
+                    -5.437329292297363
                 ],
                 "rotation": [
                     0.0,
@@ -135,9 +135,9 @@
             "pointLight": {
                 "enabled": true,
                 "color": [
-                    0.8676470518112183,
-                    0.03827853128314018,
-                    0.03827853128314018
+                    1.0,
+                    0.0,
+                    0.0
                 ],
                 "ambient": 0.019999999552965164,
                 "diffuse": 1.0,
@@ -188,12 +188,12 @@
             "transform": {
                 "position": [
                     0.0,
-                    0.0,
-                    0.0
+                    0.6593121886253357,
+                    -0.5586868524551392
                 ],
                 "rotation": [
                     0.0,
-                    0.0,
+                    -0.0,
                     0.0
                 ],
                 "scale": [
@@ -223,47 +223,32 @@
                 "innerCutoff": 30.0,
                 "outerCutoff": 60.0
             }
-        },
-        {
-            "tag": "Spot Light Object",
-            "transform": {
-                "position": [
-                    0.0,
-                    0.9393399357795715,
-                    0.8706579208374023
-                ],
-                "rotation": [
-                    0.0,
-                    -0.0,
-                    0.0
-                ],
-                "scale": [
-                    1.0,
-                    1.0,
-                    1.0
-                ]
-            },
-            "spotLight": {
-                "enabled": true,
-                "color": [
-                    0.6764707565307617,
-                    0.0,
-                    1.0
-                ],
-                "direction": [
-                    0.0,
-                    0.0,
-                    -1.0
-                ],
-                "ambient": 0.019999999552965164,
-                "diffuse": 1.0,
-                "specular": 1.0,
-                "constant": 0.0860000029206276,
-                "linear": 0.00800000037997961,
-                "quadratic": 0.0,
-                "innerCutoff": 30.0,
-                "outerCutoff": 60.0
-            }
         }
-    ]
+    ],
+    "postProcessing": {
+        "aces": {
+            "enabled": true,
+            "exposure": 0.38999998569488525
+        },
+        "fxaa": {
+            "enabled": true
+        },
+        "chromatic_aberration": {
+            "enabled": false,
+            "intensity": 0.004999999888241291
+        },
+        "pixelation": {
+            "enabled": false,
+            "blockSize": 8.0
+        },
+        "crt": {
+            "enabled": false,
+            "lineCount": 1000.0,
+            "intensity": 0.20000000298023224
+        },
+        "filmgrain": {
+            "enabled": false,
+            "intensity": 0.0
+        }
+    }
 }

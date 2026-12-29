@@ -249,3 +249,7 @@ When there's no texture being submitted to the shader, the shader just falls bac
 
 
 ANOTHER BUG WITH THE PARTICLE SYSTEM TOOK ME 1.5HR TO FIGURE OUT. FUCKKKKKKKKKKKK
+
+### 30 December [11:26 P.M.]
+Did some work today but didn't really wanna write anything about it cause frankly I didn't have much to write since I didn't do anything major. 
+For now I'm thinking of adding __HDR + Bloom + ACES Tonemapping + SSR__. As much as I can do before I get sleepy.

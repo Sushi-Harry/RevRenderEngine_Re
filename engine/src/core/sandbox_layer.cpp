@@ -113,8 +113,20 @@ void SandboxLayer::onAttach(){
         "revrender/assets/skybox/basicDay/back.jpg",
         "revrender/assets/skybox/basicDay/front.jpg"
     });
+
+
+    // Post Processing System
+    _postprocessing_system.Init(1280, 720);
+    _postprocessing_system.AddEffect<ACESTonemapping>();
+    _postprocessing_system.AddEffect<FXAA>();
+    _postprocessing_system.AddEffect<ChromaticAbberation>();
+    _postprocessing_system.AddEffect<Pixelation>();
+    _postprocessing_system.AddEffect<CRT>();
+    _postprocessing_system.AddEffect<FilmGrain>();
+
+
     uint32_t _particleShaderId = _resource_manager.load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
-    if(!SceneSerializer::Load("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system, _sbox)){
+    if(!SceneSerializer::Load("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system, _sbox, &_postprocessing_system)){
         _scene.create_particle_system({.name="ParticleSystem1", .position=glm::vec3(0.0F), .props=emitterProps, .shader_id=_particleShaderId, .additive=false, .max_particles=1000});
 
         // Creating the cyborg
@@ -156,7 +168,7 @@ void SandboxLayer::onAttach(){
 
     // Initializing framebuffer for displaying everything in an imgui window
     FramebufferSpecs specs{};
-    specs._attachments = { FramebufferTextureFormat::REV_FB_RGBA8, FramebufferTextureFormat::REV_FB_INT32, FramebufferTextureFormat::REV_FB_DEPTH32F };
+    specs._attachments = { FramebufferTextureFormat::REV_FB_RGBA16F, FramebufferTextureFormat::REV_FB_INT32, FramebufferTextureFormat::REV_FB_DEPTH32F };
     specs._width = Application::getInstance().getWindow().getWidth();
     specs._height = Application::getInstance().getWindow().getHeight();
     _imgui_fbo = Framebuffer::Create(specs);
@@ -178,14 +190,6 @@ void SandboxLayer::onAttach(){
     gSpecs._width = Application::getInstance().getWindow().getWidth();
     gSpecs._height = Application::getInstance().getWindow().getHeight();
     _geometry_fbo = Framebuffer::Create(gSpecs);
-
-    // Post Processing System
-    _postprocessing_system.Init(1280, 720);
-    _postprocessing_system.AddEffect<FXAA>();
-    _postprocessing_system.AddEffect<ChromaticAbberation>();
-    _postprocessing_system.AddEffect<Pixelation>();
-    _postprocessing_system.AddEffect<CRT>();
-    _postprocessing_system.AddEffect<FilmGrain>();
 
     // Timers
     _point_shadow_timer.Init();
@@ -835,12 +839,12 @@ void SandboxLayer::drawInspector(){
 void SandboxLayer::drawSceneHierarchyPanel(){
     ImGui::Begin("Scene Hierarchy");
         if (ImGui::Button("Save Scene")) {
-            SceneSerializer::Save("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system._voxelConfig, _sbox);
+            SceneSerializer::Save("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system._voxelConfig, _sbox, &_postprocessing_system);
         }
         ImGui::SameLine();
         if (ImGui::Button("Load Scene")) {
             _selected_entity_id = entt::null;
-            SceneSerializer::Load("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system, _sbox);
+            SceneSerializer::Load("revrender/assets/scenes/default.json", _scene, _resource_manager, _render_system, _sbox, &_postprocessing_system);
             for (auto& c : _render_system._point_shadow_cache) c._dirty = true;
         }
 

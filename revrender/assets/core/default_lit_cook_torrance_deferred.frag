@@ -309,7 +309,7 @@ void main() {
     vec3 fragPos = texture(gPosition, u_TexCoords).rgb;
 
     vec4 albedoMetal = texture(gAlbedoSpec, u_TexCoords);
-    vec3 albedo = pow(albedoMetal.rgb, vec3(2.2)); // remove pow() if loaded as GL_SRGB_ALPHA
+    vec3 albedo = pow(albedoMetal.rgb, vec3(2.2));
     float metalness = albedoMetal.a;
 
     vec3 V = normalize(u_ViewPosition - fragPos);
@@ -328,9 +328,6 @@ void main() {
     }
 
     result += calc_directional_light(u_DirectionalLight, N, fragPos, V, albedo, roughness, metalness);
-    // vec3 reflectionColor = calc_environment_reflection(u_Skybox, N, fragPos, u_ViewPosition);
-    // vec3 F = fresnelSchlick(max(dot(N, V), 0.0), mix(vec3(0.04), albedo, metalness));
-
     vec3 F0 = mix(vec3(0.04), albedo, metalness);
     vec3 kS_indirect = F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 5.0);
     vec3 indirectDiffuse = calcIndirectDiffuse(fragPos, N, albedo);
@@ -346,8 +343,7 @@ void main() {
     vec3 finalColor = result + indirectDiffuse * u_GIIntensity + indirectSpecular;
     // vec3 finalColor = indirectDiffuse * 5.0;
     // Tone mapping + gamma correction
-    finalColor = finalColor / (finalColor + vec3(1.0));
-    finalColor = pow(finalColor, vec3(1.0 / 2.2));
+    // finalColor = finalColor / (finalColor + vec3(1.0));
 
     FragColor = vec4(finalColor, 1.0);
 }
