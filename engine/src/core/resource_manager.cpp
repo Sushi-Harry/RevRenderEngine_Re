@@ -81,7 +81,10 @@ void ResourceManager::Init(){
     load_shader("fxaa", "revrender/assets/core/postprocessing_shader/fxaa.vert", "revrender/assets/core/postprocessing_shader/fxaa.frag");
     // ACES Tonemapping Shader
     load_shader("aces", "revrender/assets/core/postprocessing_shader/aces_tonemapping.vert", "revrender/assets/core/postprocessing_shader/aces_tonemapping.frag");
-
+    // Bloom Shaders
+    load_shader("bloom_downsample", "revrender/assets/core/postprocessing_shader/bloom.vert", "revrender/assets/core/postprocessing_shader/bloom_downsample.frag");
+    load_shader("bloom_upsample", "revrender/assets/core/postprocessing_shader/bloom.vert", "revrender/assets/core/postprocessing_shader/bloom_upsample.frag");
+    load_shader("bloom_composite", "revrender/assets/core/postprocessing_shader/bloom.vert", "revrender/assets/core/postprocessing_shader/bloom_composite.frag");
 
     // Loading the shader for G-Buffer
     load_shader("geometry_buffer", "revrender/assets/core/default_gshader.vert", "revrender/assets/core/default_gshader.frag");

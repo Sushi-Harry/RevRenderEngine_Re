@@ -198,3 +198,123 @@ void FXAA::Deserialize(yyjson_val *obj){
     //     _is_enabled = static_cast<bool>(yyjson_get_bool(v));
     // }
 }
+
+
+// BLOOM
+void Bloom::EnsureMipChain(uint32_t width, uint32_t height){
+    if(_last_height == height && _last_width == width && _mip_fbos[0]) return;
+    _last_width = width;
+    _last_height = height;
+
+    uint32_t w = width, h = height;
+    for(int i = 0; i < MIP_COUNT; i++){
+        w = std::max(1u, w/2);
+        h = std::max(1u, h/2);
+
+        _mip_sizes[i] = { static_cast<int>(w), static_cast<int>(h) };
+
+        if(!_mip_fbos[i]){
+            FramebufferSpecs specs{};
+            specs._width = w;
+            specs._height = h;
+            specs._attachments = { FramebufferTextureFormat::REV_FB_RGBA16F };
+            _mip_fbos[i] = Framebuffer::Create(specs);
+        }else{
+            _mip_fbos[i]->resize(w, h);
+        }
+    }
+}
+
+void Bloom::Render(ResourceManager &res_mgr, uint32_t source_texture_id, std::shared_ptr<Framebuffer> dest_fbo, const PostProcessingContext &ctx){
+    uint32_t baseW = static_cast<uint32_t>(ctx._resolution.x);
+    uint32_t baseH = static_cast<uint32_t>(ctx._resolution.y);
+
+    if(baseW == 0 || baseH == 0) return;
+
+    EnsureMipChain(baseW, baseH);
+
+    // Downsample Chain
+    auto down = res_mgr.get_shader("bloom_downsample");
+    down->bindShader();
+    down->setInt("u_SceneTexture", 0);
+    down->setFloat("u_Threshold", _threshold);
+    down->setFloat("u_SoftKnee", _soft_knee);
+
+    uint32_t currentTex = source_texture_id;
+    glm::vec2 currentSize = ctx._resolution;
+
+    for(int i = 0; i < MIP_COUNT; i++){
+        _mip_fbos[i]->bind();
+            glViewport(0, 0, _mip_sizes[i].x, _mip_sizes[i].y);
+            down->setVec2("u_SrcTexelSize", 1.0F / currentSize);
+            down->setInt("u_MipLevel", i);
+            glBindTextureUnit(0, currentTex);
+            GeneralRenderCalls::draw_full_screen_quad();
+        _mip_fbos[i]->unbind();
+
+        currentTex = _mip_fbos[i]->get_color_attachment_id();
+        currentSize = glm::vec2(_mip_sizes[i]);
+    }
+
+    // Upsample chain
+    auto upShader = res_mgr.get_shader("bloom_upsample");
+    upShader->bindShader();
+    upShader->setInt("u_SceneTexture", 0);
+    upShader->setFloat("u_FilterRadius", _filter_radius);
+
+    // With additive blending
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    glBlendEquation(GL_FUNC_ADD);
+
+    for (int i = MIP_COUNT - 1; i > 0; --i) {
+        _mip_fbos[i - 1]->bind();
+        glViewport(0, 0, _mip_sizes[i - 1].x, _mip_sizes[i - 1].y);
+        glBindTextureUnit(0, _mip_fbos[i]->get_color_attachment_id());
+        GeneralRenderCalls::draw_full_screen_quad();
+        _mip_fbos[i - 1]->unbind();
+    }
+
+    glDisable(GL_BLEND);
+
+    // Composite into the destination framebuffer
+    dest_fbo->bind();
+        glViewport(0, 0, baseW, baseH);
+        auto compShader = res_mgr.get_shader("bloom_composite");
+        compShader->bindShader();
+        compShader->setFloat("u_Strength", _strength);
+        glBindTextureUnit(0, source_texture_id);
+        compShader->setInt("u_SceneTexture", 0);
+        glBindTextureUnit(1, _mip_fbos[0]->get_color_attachment_id());
+        compShader->setInt("u_BloomTexture", 1);
+        GeneralRenderCalls::draw_full_screen_quad();
+    dest_fbo->unbind();
+}
+
+void Bloom::onRenderGUI(){
+    ImGui::Checkbox("Bloom", &_is_enabled);
+    if (_is_enabled) {
+        ImGui::SliderFloat("Threshold", &_threshold, 0.0F, 5.0F, "%.2f");
+        ImGui::SliderFloat("Soft Knee", &_soft_knee, 0.0F, 1.0F, "%.2f");
+        ImGui::SliderFloat("Filter Radius", &_filter_radius, 0.001F, 0.02F, "%.4f");
+        ImGui::SliderFloat("Strength", &_strength, 0.0F, 0.5F, "%.3f");
+    }
+}
+
+void Bloom::Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const {
+    yyjson_mut_obj_add_real(doc, obj, "threshold", _threshold);
+    yyjson_mut_obj_add_real(doc, obj, "softKnee", _soft_knee);
+    yyjson_mut_obj_add_real(doc, obj, "filterRadius", _filter_radius);
+    yyjson_mut_obj_add_real(doc, obj, "strength", _strength);
+}
+
+void Bloom::Deserialize(yyjson_val* obj) {
+    if (auto* v = yyjson_obj_get(obj, "threshold"); v && yyjson_is_num(v))
+        _threshold = static_cast<float>(yyjson_get_num(v));
+    if (auto* v = yyjson_obj_get(obj, "softKnee"); v && yyjson_is_num(v))
+        _soft_knee = static_cast<float>(yyjson_get_num(v));
+    if (auto* v = yyjson_obj_get(obj, "filterRadius"); v && yyjson_is_num(v))
+        _filter_radius = static_cast<float>(yyjson_get_num(v));
+    if (auto* v = yyjson_obj_get(obj, "strength"); v && yyjson_is_num(v))
+        _strength = static_cast<float>(yyjson_get_num(v));
+}

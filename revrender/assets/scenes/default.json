@@ -226,6 +226,13 @@
         }
     ],
     "postProcessing": {
+        "bloom": {
+            "enabled": true,
+            "threshold": 1.0,
+            "softKnee": 0.4000000059604645,
+            "filterRadius": 0.00559999980032444,
+            "strength": 0.032999999821186066
+        },
         "aces": {
             "enabled": true,
             "exposure": 0.38999998569488525

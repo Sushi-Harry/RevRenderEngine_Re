@@ -138,3 +138,28 @@ public:
 private:
     float _exposure = 1.0F;
 };
+
+
+class Bloom : public PostProcessingEffect{
+public:
+    Bloom() : PostProcessingEffect("bloom") {}
+
+    void Render(ResourceManager& res_mgr, uint32_t source_texture_id, std::shared_ptr<Framebuffer> dest_fbo, const PostProcessingContext& ctx) override;
+    void onRenderGUI() override;
+    void Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const override;
+    void Deserialize(yyjson_val* obj) override;
+
+private:
+    void EnsureMipChain(uint32_t width, uint32_t height);
+
+    static constexpr int MIP_COUNT = 5;
+    std::shared_ptr<Framebuffer> _mip_fbos[MIP_COUNT];
+    glm::ivec2 _mip_sizes[MIP_COUNT]{};
+    uint32_t _last_width = 0;
+    uint32_t _last_height = 0;
+
+    float _threshold = 1.0F;
+    float _soft_knee = 0.5F;
+    float _filter_radius = 0.005F;
+    float _strength = 0.04F;
+};

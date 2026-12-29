@@ -117,6 +117,7 @@ void SandboxLayer::onAttach(){
 
     // Post Processing System
     _postprocessing_system.Init(1280, 720);
+    _postprocessing_system.AddEffect<Bloom>();
     _postprocessing_system.AddEffect<ACESTonemapping>();
     _postprocessing_system.AddEffect<FXAA>();
     _postprocessing_system.AddEffect<ChromaticAbberation>();
