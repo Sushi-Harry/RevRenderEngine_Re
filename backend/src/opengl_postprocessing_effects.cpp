@@ -318,3 +318,65 @@ void Bloom::Deserialize(yyjson_val* obj) {
     if (auto* v = yyjson_obj_get(obj, "strength"); v && yyjson_is_num(v))
         _strength = static_cast<float>(yyjson_get_num(v));
 }
+
+void SSR::Render(ResourceManager& res_mgr, uint32_t source_texture_id, std::shared_ptr<Framebuffer> dest_fbo, const PostProcessingContext& ctx) {
+    dest_fbo->bind();
+        auto shader = res_mgr.get_shader("ssr");
+        shader->bindShader();
+        shader->setMat4("u_View", ctx._view);
+        shader->setMat4("u_Projection", ctx._projection);
+        shader->setInt("u_MaxSteps", _max_steps);
+        shader->setInt("u_BinarySteps", _binary_steps);
+        shader->setFloat("u_StepSize", _step_size);
+        shader->setFloat("u_Thickness", _thickness);
+        shader->setFloat("u_MaxRoughness", _max_roughness);
+        shader->setFloat("u_Strength", _strength);
+
+        glBindTextureUnit(0, source_texture_id);
+        shader->setInt("u_SceneTexture", 0);
+        glBindTextureUnit(1, ctx._g_albedo_spec);
+        shader->setInt("gAlbedoSpec", 1);
+        glBindTextureUnit(2, ctx._g_normal);
+        shader->setInt("gNormal", 2);
+        glBindTextureUnit(3, ctx._g_position);
+        shader->setInt("gPosition", 3);
+
+        GeneralRenderCalls::draw_full_screen_quad();
+    dest_fbo->unbind();
+}
+
+void SSR::onRenderGUI() {
+    ImGui::Checkbox("Enabled", &_is_enabled);
+    if (_is_enabled) {
+        ImGui::SliderInt("Max Steps", &_max_steps, 8, 128);
+        ImGui::SliderInt("Binary Steps", &_binary_steps, 0, 12);
+        ImGui::SliderFloat("Step Size", &_step_size, 0.02F, 1.0F, "%.2f");
+        ImGui::SliderFloat("Thickness", &_thickness, 0.05F, 2.0F, "%.2f");
+        ImGui::SliderFloat("Max Roughness", &_max_roughness, 0.05F, 1.0F, "%.2f");
+        ImGui::SliderFloat("Strength", &_strength, 0.0F, 1.0F, "%.2f");
+    }
+}
+
+void SSR::Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const {
+    yyjson_mut_obj_add_int(doc, obj, "maxSteps", _max_steps);
+    yyjson_mut_obj_add_int(doc, obj, "binarySteps", _binary_steps);
+    yyjson_mut_obj_add_real(doc, obj, "stepSize", _step_size);
+    yyjson_mut_obj_add_real(doc, obj, "thickness", _thickness);
+    yyjson_mut_obj_add_real(doc, obj, "maxRoughness", _max_roughness);
+    yyjson_mut_obj_add_real(doc, obj, "strength", _strength);
+}
+
+void SSR::Deserialize(yyjson_val* obj) {
+    if (auto* v = yyjson_obj_get(obj, "maxSteps"); v && yyjson_is_num(v))
+        _max_steps = static_cast<int>(yyjson_get_int(v));
+    if (auto* v = yyjson_obj_get(obj, "binarySteps"); v && yyjson_is_num(v))
+        _binary_steps = static_cast<int>(yyjson_get_int(v));
+    if (auto* v = yyjson_obj_get(obj, "stepSize"); v && yyjson_is_num(v))
+        _step_size = static_cast<float>(yyjson_get_num(v));
+    if (auto* v = yyjson_obj_get(obj, "thickness"); v && yyjson_is_num(v))
+        _thickness = static_cast<float>(yyjson_get_num(v));
+    if (auto* v = yyjson_obj_get(obj, "maxRoughness"); v && yyjson_is_num(v))
+        _max_roughness = static_cast<float>(yyjson_get_num(v));
+    if (auto* v = yyjson_obj_get(obj, "strength"); v && yyjson_is_num(v))
+        _strength = static_cast<float>(yyjson_get_num(v));
+}

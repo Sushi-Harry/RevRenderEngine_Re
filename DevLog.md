@@ -253,3 +253,8 @@ ANOTHER BUG WITH THE PARTICLE SYSTEM TOOK ME 1.5HR TO FIGURE OUT. FUCKKKKKKKKKKK
 ### 30 December [11:26 P.M.]
 Did some work today but didn't really wanna write anything about it cause frankly I didn't have much to write since I didn't do anything major. 
 For now I'm thinking of adding __HDR + Bloom + ACES Tonemapping + SSR__. As much as I can do before I get sleepy.
+
+
+### 2 January [6:41 P.M.]
+Adding reflection probes bro this shit is so easy to do compared to whatever I was trying to do with SSR. I got fed up with SSR is what I'm trying to say. Not a bad start to the year.
+Just gotta work on making it a scene entity that can be created and used like probes in other engines.

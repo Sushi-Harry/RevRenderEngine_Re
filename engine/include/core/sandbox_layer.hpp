@@ -64,4 +64,7 @@ private:
     entt::entity _selected_entity_id;
 
     bool _viewport_focused = true;
+
+    // Testing
+    ReflectionProbe _probe;
 };

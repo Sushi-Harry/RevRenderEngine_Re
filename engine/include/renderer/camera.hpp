@@ -66,7 +66,12 @@ public:
     }
 
     glm::mat4 getViewMatrix() const {
-        return glm::lookAt(_position, _position + _front, _up);
+        return _view;
+    }
+
+    void setView(const glm::mat4& view) {
+        _view = view;
+        _custom_view = true;
     }
 
     glm::mat4 getProjectionMatrix() const {
@@ -111,6 +116,10 @@ public:
                 _position += _right * velocity;
                 break;
         }
+
+        if(!_custom_view){
+            _view = glm::lookAt(_position, _position + _front, _up);
+        }
     }
 
     void setProjection(glm::mat4 proj) { _projection = proj; }
@@ -124,11 +133,16 @@ private:
         // also re-calculate the Right and Up vector
         _right = glm::normalize(glm::cross(_front, _world_up));  // normalize the vectors, because their length gets closer to 0 the more you look up or down which results in slower movement.
         _up = glm::normalize(glm::cross(_right, _front));
+        if (!_custom_view) {
+            _view = glm::lookAt(_position, _position + _front, _up);
+        }
     }
 
     glm::mat4 _projection;
+    glm::mat4 _view;
     glm::vec3 _position = {0.0f, 0.0f, 0.0f};
     glm::vec3 _up, _right, _front, _world_up;
+    bool _custom_view = false;
 
     float _yaw, _pitch, _mv_speed, _mouse_sensitivity;
 };

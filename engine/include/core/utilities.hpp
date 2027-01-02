@@ -19,7 +19,8 @@ enum TextureSlots : uint32_t {
     REV_SHADOWMAP_POINTLIGHT = 6,
     REV_ENVIRONMENT_SKYBOX = 7,
 
-    REV_MISC_TEXTURE_SLOT = 8
+    REV_REFLECTION_PROBE = 8,
+    REV_MISC_TEXTURE_SLOT = 9
 };
 
 enum CursorInputMode : uint8_t{

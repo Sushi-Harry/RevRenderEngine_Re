@@ -350,7 +350,7 @@ void RenderSystem::uploadLightsUBO(const SceneData &scene_data){
     _lights_ubo->setData(&lightData, sizeof(LightBufferData));
 }
 
-void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene_data, bool use_pbr){
+void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene_data, bool use_pbr, const ReflectionProbe& probe){
 
     // Binding the deferred lighting shader here
     auto dShader = use_pbr ? res_mgr.get_shader("default_shader_deferred_cook_torrance"): res_mgr.get_shader("default_shader_deferred");
@@ -376,6 +376,11 @@ void RenderSystem::lightingPass(ResourceManager& res_mgr, const SceneData& scene
     dShader->setVec3("u_GridMax", _voxelConfig._gridMax);
     dShader->setInt("u_VoxelResolution", _voxelConfig._resolution);
     dShader->setFloat("u_GIIntensity", _voxelConfig._GIIntensity);
+    GeneralRenderCalls::bindTexture(probe._cubemap_id, TextureSlots::REV_REFLECTION_PROBE);
+    dShader->setInt("u_ReflectionProbe", TextureSlots::REV_REFLECTION_PROBE);
+    dShader->setVec3("u_ProbePos", probe._position);
+    dShader->setVec3("u_ProbeBoxMin", probe._boxMin);
+    dShader->setVec3("u_ProbeBoxMax", probe._boxMax);
     GeneralRenderCalls::draw_full_screen_quad();
 }
 
@@ -670,4 +675,52 @@ bool RenderSystem::AnyCasterInSphere(const glm::vec3 &center, float radius) cons
         }
     }
     return false;
+}
+
+void RenderSystem::forwardLitPass(ResourceManager &res_mgr, const SceneData& scene_data, const glm::mat4 &view, const glm::mat4 &proj, const glm::vec3& probe_pos){
+    CameraBufferData probeCam{};
+    probeCam.View = view;
+    probeCam.Projection = proj;
+    probeCam.ViewProjection = proj * view;
+    probeCam.ViewPosition = probe_pos;
+    _camera_ubo->setData(&probeCam, sizeof(CameraBufferData));
+    auto shader = res_mgr.get_shader("forward_pbr_probe");
+    shader->bindShader();
+
+    if (scene_data._directional_shadow_map_id) {
+        GeneralRenderCalls::bindTexture(scene_data._directional_shadow_map_id, TextureSlots::REV_SHADOWMAP_DIRECTIONAL);
+        shader->setInt("u_ShadowMap", TextureSlots::REV_SHADOWMAP_DIRECTIONAL);
+    }
+    if (scene_data._spot_shadow_map_id) {
+        GeneralRenderCalls::bindTexture(scene_data._spot_shadow_map_id, TextureSlots::REV_SHADOWMAP_SPOTLIGHT);
+        shader->setInt("u_ShadowMaps_SpotLight", TextureSlots::REV_SHADOWMAP_SPOTLIGHT);
+    }
+    if (scene_data._point_shadow_map_id) {
+        GeneralRenderCalls::bindTexture(scene_data._point_shadow_map_id, TextureSlots::REV_SHADOWMAP_POINTLIGHT);
+        shader->setInt("u_ShadowMaps_PointLight", TextureSlots::REV_SHADOWMAP_POINTLIGHT);
+    }
+
+    Frustum face_frustum = Frustum::FromMatrix(probeCam.ViewProjection);
+
+    uint32_t current_material_id = std::numeric_limits<uint32_t>::max();
+    std::cout << "[Probe] queue size = " << _render_queue.size()
+          << ", shader = " << shader->getName() << "\n";
+    for(const auto& call : _render_queue){
+        // if(!face_frustum.IntersectsAABB(call._world_aabb)) continue;
+
+        if (call._material_id != current_material_id) {
+            const Material& mat = res_mgr.get_material(call._material_id);
+            mat.Apply(res_mgr, shader);
+            current_material_id = call._material_id;
+        }
+        shader->setMat4("u_ModelMatrix", call._model_matrix);
+        DrawCommands::DrawIndexed(call._vao, call._idx_count);
+    }
+
+    CameraBufferData mainCam{};
+    mainCam.View = scene_data._camera.getViewMatrix();
+    mainCam.Projection = scene_data._camera.getProjectionMatrix();
+    mainCam.ViewProjection = scene_data._camera.getViewProjMatrix();
+    mainCam.ViewPosition = scene_data._camera.getViewPos();
+    _camera_ubo->setData(&mainCam, sizeof(CameraBufferData));
 }

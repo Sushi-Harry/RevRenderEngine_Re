@@ -117,6 +117,7 @@ void SandboxLayer::onAttach(){
 
     // Post Processing System
     _postprocessing_system.Init(1280, 720);
+    _postprocessing_system.AddEffect<SSR>();
     _postprocessing_system.AddEffect<Bloom>();
     _postprocessing_system.AddEffect<ACESTonemapping>();
     _postprocessing_system.AddEffect<FXAA>();
@@ -124,6 +125,13 @@ void SandboxLayer::onAttach(){
     _postprocessing_system.AddEffect<Pixelation>();
     _postprocessing_system.AddEffect<CRT>();
     _postprocessing_system.AddEffect<FilmGrain>();
+
+    // TESTING ONLY
+    _probe._position = glm::vec3(0.0F, 1.0F, 0.0F);
+    _probe._boxMin   = glm::vec3(-15.0F, -6.0F, -15.0F);
+    _probe._boxMax   = glm::vec3( 15.0F,  10.0F,  15.0F);
+    _probe._resolution = 256;
+    _probe.Init();
 
 
     uint32_t _particleShaderId = _resource_manager.load_shader("default_particle", "revrender/assets/core/default_particle.vert", "revrender/assets/core/default_particle.frag");
@@ -418,6 +426,10 @@ void SandboxLayer::onUpdate(float deltaTime){
         _render_system.injectLight(_resource_manager, _scene_data);
     }
 
+    if(_probe._dirty){
+        _probe.Capture(_resource_manager, _render_system, _scene_data, _sbox);
+    }
+
     auto& window = Application::getInstance().getWindow();
 
     // .====.       .====.
@@ -451,7 +463,7 @@ void SandboxLayer::onUpdate(float deltaTime){
 
         GeneralRenderCalls::setDepthTest(0);
         _lighting_timer.Begin();
-            _render_system.lightingPass(_resource_manager, _scene_data, _use_pbr_lighting);
+            _render_system.lightingPass(_resource_manager, _scene_data, _use_pbr_lighting, _probe);
         _lighting_timer.End();
         GeneralRenderCalls::setDepthTest(1);
 
@@ -489,6 +501,11 @@ void SandboxLayer::onUpdate(float deltaTime){
     PostProcessingContext ctx{};
     ctx._resolution = glm::vec2(_viewport_size.x, _viewport_size.y);
     ctx._time = GeneralRenderCalls::get_time();
+    ctx._view = _scene_data._camera.getViewMatrix();
+    ctx._projection = _scene_data._camera.getProjectionMatrix();
+    ctx._g_albedo_spec = _geometry_fbo->get_color_attachment_id(0);
+    ctx._g_normal = _geometry_fbo->get_color_attachment_id(1);
+    ctx._g_position = _geometry_fbo->get_color_attachment_id(2);
     _post_timer.Begin();
         _final_scene_texture_id = _postprocessing_system.Execute(_imgui_fbo->get_color_attachment_id(), _resource_manager, ctx);
     _post_timer.End();
@@ -627,6 +644,14 @@ void SandboxLayer::onRenderGUI() {
                 auto& dl = view.get<DirectionalLightComponent>(e);
                 dl._enabled = !dl._enabled;
             }
+        }
+        ImGui::SeparatorText("Reflection Probe");
+        bool probeChanged = false;
+        probeChanged |= ImGui::DragFloat3("Probe Position", glm::value_ptr(_probe._position), 0.1F);
+        probeChanged |= ImGui::DragFloat3("Probe Box Min", glm::value_ptr(_probe._boxMin), 0.5F);
+        probeChanged |= ImGui::DragFloat3("Probe Box Max", glm::value_ptr(_probe._boxMax), 0.5F);
+        if (probeChanged || ImGui::Button("Re-bake Probe")) {
+            _probe._dirty = true;
         }
     ImGui::End();
 

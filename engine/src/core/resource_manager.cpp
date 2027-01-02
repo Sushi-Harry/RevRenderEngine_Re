@@ -85,12 +85,15 @@ void ResourceManager::Init(){
     load_shader("bloom_downsample", "revrender/assets/core/postprocessing_shader/bloom.vert", "revrender/assets/core/postprocessing_shader/bloom_downsample.frag");
     load_shader("bloom_upsample", "revrender/assets/core/postprocessing_shader/bloom.vert", "revrender/assets/core/postprocessing_shader/bloom_upsample.frag");
     load_shader("bloom_composite", "revrender/assets/core/postprocessing_shader/bloom.vert", "revrender/assets/core/postprocessing_shader/bloom_composite.frag");
-
+    // SSR
+    load_shader("ssr", "revrender/assets/core/postprocessing_shader/ssr.vert", "revrender/assets/core/postprocessing_shader/ssr.frag");
     // Loading the shader for G-Buffer
     load_shader("geometry_buffer", "revrender/assets/core/default_gshader.vert", "revrender/assets/core/default_gshader.frag");
     // Loading the shader for deferred lighting
     load_shader("default_shader_deferred", "revrender/assets/core/default_lit_shader_deferred.vert", "revrender/assets/core/default_lit_shader_deferred.frag");
     load_shader("default_shader_deferred_cook_torrance", "revrender/assets/core/default_lit_cook_torrance_deferred.vert", "revrender/assets/core/default_lit_cook_torrance_deferred.frag");
+    // Forward Lit Pass Shader
+    load_shader("forward_pbr_probe", "revrender/assets/core/forward_lit_pass.vert", "revrender/assets/core/forward_lit_pass.frag");
     // Voxelization Pass Shader // this one also includes a geometry shader
     load_shader("voxelization_shader", "revrender/assets/core/voxelization.vert", "revrender/assets/core/voxelization.frag", "revrender/assets/core/voxelization.geom");
     load_shader("voxel_compact_shader", "revrender/assets/core/voxel_compact.comp");

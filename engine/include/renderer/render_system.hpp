@@ -3,6 +3,7 @@
 #include "renderer/camera.hpp"
 #include "renderer/dispatch_indirect_buffer.hpp"
 #include "renderer/particle_system.hpp"
+#include "renderer/reflection_probe.hpp"
 #include "renderer/render_calls.hpp"
 #include "core/resource_manager.hpp"
 #include "renderer/renderables.hpp"
@@ -44,8 +45,9 @@ public:
 
     void BeginFrame(const Camera3D& cam);
 
+    void forwardLitPass(ResourceManager& res_mgr, const SceneData& scene_data, const glm::mat4& view, const glm::mat4& proj, const glm::vec3&);
     void geometryPass(ResourceManager& res_mgr);
-    void lightingPass(ResourceManager& res_mgr, const SceneData& scene_data, bool use_pbr);
+    void lightingPass(ResourceManager& res_mgr, const SceneData& scene_data, bool use_pbr, const ReflectionProbe& probe);
     void particlePass(ResourceManager& res_mgr, const Camera3D& camera, const std::vector<ParticleSystem*>& systems);
     // Voxeliztion pass(es) / optionally plural cause I'm only adding it for static geometry right now
     void voxelizeStaticScene(ResourceManager& res_mgr, int _viewportx, int viewporty);

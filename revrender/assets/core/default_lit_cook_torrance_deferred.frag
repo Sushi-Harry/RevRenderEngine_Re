@@ -111,6 +111,20 @@ uniform vec3 u_GridMax;
 uniform int u_VoxelResolution;
 uniform float u_GIIntensity;
 
+// For reflection probes
+uniform samplerCube u_ReflectionProbe;
+uniform vec3 u_ProbePos;
+uniform vec3 u_ProbeBoxMin;
+uniform vec3 u_ProbeBoxMax;
+vec3 parallaxCorrect(vec3 R, vec3 worldPos) {
+    vec3 firstPlane  = (u_ProbeBoxMax - worldPos) / R;
+    vec3 secondPlane = (u_ProbeBoxMin - worldPos) / R;
+    vec3 furthest    = max(firstPlane, secondPlane);
+    float dist       = min(min(furthest.x, furthest.y), furthest.z);
+    vec3 intersectPos = worldPos + R * dist;
+    return normalize(intersectPos - u_ProbePos);
+}
+
 // const vec3 sampleOffsetDirections[20] = vec3[](
 //     vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1),
 //     vec3( 1,  1, -1), vec3( 1, -1, -1), vec3(-1, -1, -1), vec3(-1,  1, -1),
@@ -286,12 +300,12 @@ vec3 calc_spot_light(SpotLight light, vec3 N, vec3 fragPos, vec3 V, vec3 albedo,
 vec3 calc_directional_light(DirectionalLight light, vec3 N, vec3 fragPos, vec3 V, vec3 albedo, float roughness, float metalness);
 vec3 calc_point_light(PointLight light, int lightIndex, vec3 N, vec3 fragPos, vec3 V, vec3 albedo, float roughness, float metalness);
 
-vec3 calc_environment_reflection(samplerCube env_cmap, vec3 normal, vec3 fragpos, vec3 camerapos, float roughness){
+vec3 calc_environment_reflection(samplerCube env_cmap, vec3 normal, vec3 fragpos, vec3 camerapos, float roughness) {
     vec3 I = normalize(fragpos - camerapos);
     vec3 R = reflect(I, normalize(normal));
+    vec3 correctedR = parallaxCorrect(R, fragpos);
     float skyMip = roughness * 6.0;
-    vec3 reflectColor = textureLod(env_cmap, R, skyMip).rgb;
-    return reflectColor;
+    return textureLod(env_cmap, correctedR, skyMip).rgb;
 }
 
 void main() {
@@ -332,20 +346,23 @@ void main() {
     vec3 kS_indirect = F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 5.0);
     vec3 indirectDiffuse = calcIndirectDiffuse(fragPos, N, albedo);
     vec3 indirectSpecular = vec3(0.0);
-    if(roughness < 0.85){
+    if (roughness < 0.85) {
         vec4 specTrace = traceSpecularCone(fragPos, N, V, roughness);
-        vec3 skyColor = calc_environment_reflection(u_Skybox, N, fragPos, u_ViewPosition, roughness);
+        vec3 probeColor = calc_environment_reflection(u_ReflectionProbe, N, fragPos, u_ViewPosition, roughness);
 
-        vec3 specularColor = mix(skyColor, specTrace.rgb, clamp(specTrace.a, 0.0, 1.0));
+        // vec3 specularColor = mix(probeColor, specTrace.rgb, clamp(specTrace.a, 0.0, 1.0));
+        vec3 specularColor = probeColor;
         float specFade = (1.0 - roughness) * (1.0 - roughness);
         indirectSpecular = specularColor * kS_indirect * specFade * u_GIIntensity;
     }
     vec3 finalColor = result + indirectDiffuse * u_GIIntensity + indirectSpecular;
+    // vec3 finalColor = result + indirectDiffuse * u_GIIntensity;
     // vec3 finalColor = indirectDiffuse * 5.0;
     // Tone mapping + gamma correction
     // finalColor = finalColor / (finalColor + vec3(1.0));
 
     FragColor = vec4(finalColor, 1.0);
+    // FragColor = vec4(textureLod(u_ReflectionProbe, normalize(fragPos - u_ProbePos), 0.0).rgb, 1.0);
 }
 
 

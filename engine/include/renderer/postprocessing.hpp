@@ -15,6 +15,13 @@ class PostProcessingEffect;
 struct PostProcessingContext{
     glm::vec2 _resolution;
     float _time;
+
+    glm::mat4 _view;
+    glm::mat4 _projection;
+
+    uint32_t _g_albedo_spec = 0;
+    uint32_t _g_normal = 0;
+    uint32_t _g_position = 0;
 };
 
 class PostProcessingSystem{
@@ -162,4 +169,22 @@ private:
     float _soft_knee = 0.5F;
     float _filter_radius = 0.005F;
     float _strength = 0.04F;
+};
+
+class SSR : public PostProcessingEffect {
+public:
+    SSR() : PostProcessingEffect("ssr") {}
+
+    void Render(ResourceManager& res_mgr, uint32_t source_texture_id, std::shared_ptr<Framebuffer> dest_fbo, const PostProcessingContext& ctx) override;
+    void onRenderGUI() override;
+    void Serialize(yyjson_mut_doc* doc, yyjson_mut_val* obj) const override;
+    void Deserialize(yyjson_val* obj) override;
+
+private:
+    int _max_steps = 40;
+    int _binary_steps = 6;
+    float _step_size = 0.15F;
+    float _thickness = 0.35F;
+    float _max_roughness = 0.65F;
+    float _strength = 1.0F;
 };
